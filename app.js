@@ -37,10 +37,12 @@ function load() {
   } catch (e) { }
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
+var UI_GUSED = null;
 let S = load();
+try { UI_GUSED = localStorage.getItem('fg_gused'); } catch (e) { }
 if (/^gemini-2\.5/.test(S.profile.geminiModel || '')) S.profile.geminiModel = 'auto';
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-const UI = { tab: 'food', date: dkey(), calMonth: dkey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), fastMonth: null, gymView: 'week', weekOff: 0, report: 'week', progEx: null, offResults: [], aiItems: [], tplDraft: null, pickCb: null, rest: null };
+const UI = { tab: 'food', date: dkey(), calMonth: dkey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), fastMonth: null, gymView: 'week', weekOff: 0, report: 'week', progEx: null, offResults: [], aiItems: [], tplDraft: null, pickCb: null, rest: null, gUsed: UI_GUSED };
 
 /* ================= UI altyapısı ================= */
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2400); }
@@ -290,12 +292,12 @@ function photoFood() {
   <div id="aiout"></div>`);
   $('#pf').onchange = e => handlePhoto(e.target.files[0]);
 }
-function resizeImage(file, max = 1024) {
+function resizeImage(file, max = 896) {
   return new Promise((res, rej) => { const img = new Image(); img.onload = () => { const sc = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .85)); }; img.onerror = rej; img.src = URL.createObjectURL(file); });
 }
 async function handlePhoto(file) {
   if (!file) return; const out = $('#aiout');
-  const data = await resizeImage(file); out.innerHTML = `<img class="preview" src="${data}"><div class="spinner"></div><div class="center small muted" style="text-align:center">Yemekler analiz ediliyor…</div>`;
+  let data; try { data = await resizeImage(file); } catch (e) { out.innerHTML = '<div class="warn">Fotoğraf açılamadı. Farklı bir fotoğraf dene ya da kamerayla yeniden çek.</div>'; return; } out.innerHTML = `<img class="preview" src="${data}"><div class="spinner"></div><div class="small muted" id="aiStatus" style="text-align:center">Yemekler analiz ediliyor…</div><button class="btn ghost block" style="margin-top:8px" data-act="aiCancel">İptal</button>`;
   try {
     const r = await aiAnalyze(data); UI.aiItems = (r.items || []).map(it => ({ name: it.name, grams: +it.grams || 100, kcal: +it.kcal || 0, p: +it.protein || 0, c: +it.carbs || 0, f: +it.fat || 0, fib: +it.fiber || 0, sug: +it.sugar || 0, na: +it.sodium_mg || 0, on: true }));
     let h = `<img class="preview" src="${data}">`;
@@ -324,7 +326,7 @@ const GAPI = 'https://generativelanguage.googleapis.com/v1beta';
 // Anahtara açık modelleri listele, fotoğraf analizi için en uygun Flash modellerini sırala
 async function geminiModels(force) {
   if (UI.gmodels && !force) return UI.gmodels;
-  const res = await fetch(`${GAPI}/models?pageSize=1000`, { headers: { 'x-goog-api-key': S.profile.geminiKey } });
+  let res; try { res = await fetch(`${GAPI}/models?pageSize=1000`, { signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined, headers: { 'x-goog-api-key': S.profile.geminiKey } }); } catch (e) { throw new Error('Google\'a bağlanılamadı (15 sn). İnternetini kontrol edip tekrar dene.'); }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(res.status === 400 || res.status === 403 ? 'API anahtarı geçersiz. Profil → AI ayarlarından kontrol et.' : (j.error?.message || 'Model listesi alınamadı'));
   const ver = n => +((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
@@ -335,35 +337,51 @@ async function geminiModels(force) {
   UI.gmodels = [...new Set(list)].sort((a, b) => score(b) - score(a));
   return UI.gmodels;
 }
-async function geminiCall(model, dataUrl) {
-  const res = await fetch(`${GAPI}/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': S.profile.geminiKey },
-    body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: dataUrl.split(',')[1] } }, { text: AI_PROMPT }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
-  });
-  const j = await res.json().catch(() => ({}));
-  return { res, j };
+const aiStatus = m => { const e = $('#aiStatus'); if (e) e.textContent = m; };
+async function geminiCall(model, dataUrl, thinking = true) {
+  const ctl = new AbortController(); UI.aiAbort = ctl;
+  const t0 = Date.now(), timer = setInterval(() => aiStatus(`${model} analiz ediyor… ${Math.round((Date.now() - t0) / 1000)} sn`), 1000);
+  const to = setTimeout(() => ctl.abort('timeout'), 40000);
+  const gc = { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 2048 };
+  // düşünme süresini kıs: hızlı yanıt için
+  if (thinking) gc.thinkingConfig = /gemini-2\./.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'low' };
+  try {
+    const res = await fetch(`${GAPI}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': S.profile.geminiKey },
+      body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: dataUrl.split(',')[1] } }, { text: AI_PROMPT }] }], generationConfig: gc })
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok && thinking && res.status === 400 && /think/i.test(j.error?.message || '')) return geminiCall(model, dataUrl, false);
+    return { res, j };
+  } catch (e) {
+    if (ctl.signal.reason === 'user') throw new Error('İptal edildi');
+    if (e.name === 'AbortError' || ctl.signal.aborted) return { res: { ok: false, status: 408 }, j: { error: { message: `${model} 40 sn içinde yanıt vermedi` } } };
+    throw new Error('Bağlantı hatası: internetini kontrol et');
+  } finally { clearInterval(timer); clearTimeout(to); }
 }
 async function geminiAnalyze(dataUrl) {
   const chosen = (S.profile.geminiModel || 'auto').trim();
   let cands = chosen === 'auto' ? [] : [chosen];
+  aiStatus('Uygun model aranıyor…');
   try { const all = await geminiModels(); cands = [...new Set(cands.concat(all))]; } catch (e) { if (!cands.length) throw e; }
   if (!cands.length) throw new Error('Anahtarına açık uygun Gemini modeli bulunamadı.');
+  if (UI.gUsed && chosen === 'auto') cands = [UI.gUsed, ...cands.filter(x => x !== UI.gUsed)]; // en son çalışanı önce dene
   let lastErr = '', limited = false;
-  for (const m of cands.slice(0, 6)) {
+  for (const m of cands.slice(0, 3)) {
     const { res, j } = await geminiCall(m, dataUrl);
     if (res.ok) {
-      if (chosen === 'auto') UI.gUsed = m;
-      const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''); const mm = txt.match(/\{[\s\S]*\}/);
-      if (!mm) throw new Error('Yanıt çözümlenemedi, tekrar dene');
+      if (chosen === 'auto') { UI.gUsed = m; try { localStorage.setItem('fg_gused', m); } catch (e) { } }
+      const txt = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''); const mm = txt.match(/\{[\s\S]*\}/);
+      if (!mm) { lastErr = 'Yanıt çözümlenemedi'; continue; }
       return JSON.parse(mm[0]);
     }
     lastErr = j.error?.message || String(res.status);
-    if (res.status === 429) { limited = true; continue; }       // bu modelin limiti doldu → sıradakini dene
-    if (res.status === 404 || res.status === 403 || /not found|not supported|no longer|access/i.test(lastErr)) continue; // modele erişim yok → sıradaki
+    if (res.status === 429) { limited = true; continue; }
+    if ([404, 403, 408, 500, 503].includes(res.status) || /not found|not supported|no longer|access|overloaded/i.test(lastErr)) continue;
     if (res.status === 400 && /api key/i.test(lastErr)) throw new Error('API anahtarı geçersiz. Profil → AI ayarlarından kontrol et.');
     throw new Error(lastErr);
   }
-  throw new Error(limited ? 'Ücretsiz kullanım limiti doldu. Biraz bekleyip tekrar dene.' : `Hiçbir model yanıt vermedi: ${lastErr}`);
+  throw new Error(limited ? 'Ücretsiz kullanım limiti doldu. Biraz bekleyip tekrar dene.' : `Modeller yanıt vermedi (${lastErr}). İnternet bağlantını kontrol edip tekrar dene.`);
 }
 function addAi() {
   const now = UI.date === dkey() ? new Date() : (() => { const d = parseKey(UI.date); d.setHours(13, 0); return d; })(); const k = dkey(now);
@@ -715,7 +733,7 @@ function renderProfile() {
   <div class="item tap" data-act="exportData"><div class="grow"><div class="name">⬇️ Verileri dışa aktar</div><div class="small muted">JSON yedeği indir</div></div><span>›</span></div>
   <div class="item tap" data-act="importData"><div class="grow"><div class="name">⬆️ Yedekten yükle</div></div><span>›</span></div>
   <div class="item tap" data-act="resetData"><div class="grow"><div class="name" style="color:var(--red)">🗑️ Tüm verileri sil</div></div><span>›</span></div>
-  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. fitgoko v0.2.1</div></div>`;
+  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. fitgoko v0.2.2</div></div>`;
   return h;
 }
 function editProfile() {
@@ -848,6 +866,7 @@ const A = {
   delFood: el => { removeFood(el.dataset.id); save(); closeSheet(); render(); toast('Silindi'); },
   pickPhoto: () => $('#pf').click(),
   saveKey: () => { readAiForm(); save(); toast('Kaydedildi'); const go = UI.afterKey && aiKey(); UI.afterKey = false; if (go) photoFood(); else { closeSheet(); render(); } },
+  aiCancel: () => { UI.aiAbort?.abort('user'); },
   gList: async () => { readAiForm(); save(); if (!S.profile.geminiKey) return toast('Önce anahtarı gir'); $('#gmi').textContent = 'Modeller yükleniyor…'; try { const l = await geminiModels(true); aiSettings(); toast(l.length ? `${l.length} model bulundu` : 'Uygun model bulunamadı'); } catch (e) { $('#gmi').textContent = e.message; } },
   aiProv: el => { readAiForm(); S.profile.aiProvider = el.dataset.v; save(); aiSettings(); },
   barcode: barcodeSheet, barcodeGo: () => { const c = $('#bc').value.replace(/\D/g, ''); if (c.length < 6) return toast('Geçerli barkod gir'); barcodeFound(c); },
