@@ -22,10 +22,47 @@ const clockStr = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); 
 const norm = s => s.toLocaleLowerCase('tr').replace(/[çğıöşüâî]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' }[c]));
 const prettyDate = k => { const d = parseKey(k); const t = dkey(); if (k === t) return 'Bugün'; if (k === dkey(addDays(new Date(), -1))) return 'Dün'; return `${d.getDate()} ${MN[d.getMonth()]} ${DN[wdx(d)]}`; };
 
+/* ================= ikonlar ================= */
+const ICONS = {
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  barcode: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M16 7v10"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  dumbbell: '<path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/><rect x="4.5" y="6.5" width="2" height="11" rx="1"/><rect x="17.5" y="6.5" width="2" height="11" rx="1"/>',
+  user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', minus: '<path d="M5 12h14"/>',
+  chevL: '<path d="m15 18-6-6 6-6"/>', chevR: '<path d="m9 18 6-6-6-6"/>', chevD: '<path d="m6 9 6 6 6-6"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  play: '<polygon points="7 4 20 12 7 20 7 4" fill="currentColor"/>',
+  settings: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  sparkles: '<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 2-1.73Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  list: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+};
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
+const LOGO = '<svg class="logo" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9f53a"/><stop offset="1" stop-color="#12b76a"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="#11151a"/><path d="M46.5 21.5A17 17 0 1 0 49 34H34" fill="none" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="15.5" r="4.2" fill="#ff8a3d"/></svg>';
+
 /* ================= durum ================= */
 const KEY = 'fitgoko.v1';
 const defaults = () => ({
-  profile: { name: '', sex: 'm', age: 28, height: 178, weight: 80, activity: 1.55, goal: 'maintain', kcalTarget: '', proteinPerKg: 2, apiKey: '', aiModel: 'claude-sonnet-5-5', aiProvider: 'gemini', geminiKey: '', geminiModel: 'auto' },
+  profile: { name: '', sex: 'm', age: 28, height: 178, weight: 80, activity: 1.55, goal: 'maintain', kcalTarget: '', proteinPerKg: 2, apiKey: '', theme: 'auto', aiModel: 'claude-sonnet-5-5', aiProvider: 'gemini', geminiKey: '', geminiModel: 'auto' },
   foods: {}, eats: [], weights: {}, water: {},
   fasting: { start: '12:00', end: '18:00', mealTimes: ['12:00', '15:00', '17:45'], notify: false },
   customEx: [], templates: [], workouts: [], active: null,
@@ -38,8 +75,15 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'fitgoko v0.2.4';
+const APP_V = 'fitgoko v0.3';
 let S = load();
+if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
+function applyTheme() {
+  let t = S.profile.theme || 'auto'; if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0b0d10' : '#f3f4f7';
+}
+applyTheme(); try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) { }
 try { UI_GUSED = localStorage.getItem('fg_gused'); } catch (e) { }
 if (/^gemini-2\.5/.test(S.profile.geminiModel || '')) S.profile.geminiModel = 'auto';
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -47,14 +91,14 @@ const UI = { tab: 'food', date: dkey(), calMonth: dkey(new Date(new Date().getFu
 
 /* ================= UI altyapısı ================= */
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2400); }
-function openSheet(html, full = false) { $('#sheetBody').innerHTML = `<div class="grab"></div>${full ? '' : '<button class="sheet-x" data-act="closeSheet" aria-label="Kapat">✕</button>'}` + html; $('#sheet').classList.toggle('full', full); $('#sheet').classList.remove('hidden'); }
+function openSheet(html, full = false) { $('#sheetBody').innerHTML = `<div class="grab"></div>${full ? '' : `<button class="sheet-x" data-act="closeSheet" aria-label="Kapat">${ic('x', 'sm')}</button>`}` + html; $('#sheet').classList.toggle('full', full); $('#sheet').classList.remove('hidden'); }
 function closeSheet() { $('#sheet').classList.add('hidden'); $('#sheetBody').innerHTML = ''; }
-function openSheet2(html) { $('#sheet2Body').innerHTML = `<div class="grab"></div><button class="sheet-x" data-act="closeSheet2" aria-label="Kapat">✕</button>` + html; $('#sheet2').classList.remove('hidden'); }
+function openSheet2(html) { $('#sheet2Body').innerHTML = `<div class="grab"></div><button class="sheet-x" data-act="closeSheet2" aria-label="Kapat">${ic('x', 'sm')}</button>` + html; $('#sheet2').classList.remove('hidden'); }
 function ask(msg, fn, yes = 'Evet') { UI.askFn = fn; openSheet2(`<h3 style="margin-bottom:16px">${msg}</h3><div class="grid2"><button class="btn" data-act="closeSheet2">Vazgeç</button><button class="btn pri" data-act="askYes">${yes}</button></div>`); }
 function closeSheet2() { $('#sheet2').classList.add('hidden'); $('#sheet2Body').innerHTML = ''; }
-function ring(pct, color, size = 150, stroke = 12, inner = '', track = '#232932') {
+function ring(pct, color, size = 150, stroke = 12, inner = '', track = 'var(--track)') {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct));
-  return `<div class="ringwrap" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}" style="transition:stroke-dashoffset .6s"/></svg><div class="in">${inner}</div></div>`;
+  return `<div class="ringwrap" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}" class="ra" style="--c:${c};transition:stroke-dashoffset .6s"/></svg><div class="in">${inner}</div></div>`;
 }
 function bar(label, val, target, color, unit = 'g') {
   const pct = target ? Math.min(100, val / target * 100) : 0;
@@ -84,7 +128,7 @@ function lineChart(series, labels, o = {}) {
   let mn = Math.min(...all), mx = Math.max(...all); if (mn === mx) { mn -= 5; mx += 5; } const padv = (mx - mn) * .12; mn -= padv; mx += padv;
   const n = labels.length, X = i => pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), Y = v => pt + (1 - (v - mn) / (mx - mn)) * (h - pt - pb);
   let s = `<svg class="chart" viewBox="0 0 ${W} ${h}">`;
-  for (let g = 0; g < 4; g++) { const v = mn + (mx - mn) * g / 3, y = Y(v); s += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#222831"/><text x="${pl - 5}" y="${y + 3}" text-anchor="end">${fmt(v)}</text>`; }
+  for (let g = 0; g < 4; g++) { const v = mn + (mx - mn) * g / 3, y = Y(v); s += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl - 5}" y="${y + 3}" text-anchor="end">${fmt(v)}</text>`; }
   const step = Math.ceil(n / 7); labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) s += `<text x="${X(i)}" y="${h - 3}" text-anchor="middle">${esc(l)}</text>`; });
   series.forEach(se => {
     const pts = se.values.map((v, i) => Number.isFinite(v) ? `${X(i)},${Y(v)}` : null).filter(Boolean);
@@ -97,7 +141,7 @@ function lineChart(series, labels, o = {}) {
 }
 function monthGrid(monthKey, navAct, cellFn) {
   const m = parseKey(monthKey), first = new Date(m.getFullYear(), m.getMonth(), 1), days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
-  let s = `<div class="card-h"><button class="iconbtn" data-act="${navAct}" data-d="-1">‹</button><h3>${MN[m.getMonth()]} ${m.getFullYear()}</h3><button class="iconbtn" data-act="${navAct}" data-d="1">›</button></div><div class="cal">`;
+  let s = `<div class="card-h"><button class="iconbtn" data-act="${navAct}" data-d="-1" aria-label="Önceki ay">${ic('chevL', 'sm')}</button><h3>${MN[m.getMonth()]} ${m.getFullYear()}</h3><button class="iconbtn" data-act="${navAct}" data-d="1" aria-label="Sonraki ay">${ic('chevR', 'sm')}</button></div><div class="cal">`;
   s += DN.map(d => `<div class="hd">${d}</div>`).join('');
   for (let i = 0; i < wdx(first); i++) s += '<div class="c empty"></div>';
   for (let d = 1; d <= days; d++) { const k = dkey(new Date(m.getFullYear(), m.getMonth(), d)); s += cellFn(k, d); }
@@ -177,45 +221,92 @@ const lastSession = (exId, beforeDate) => { const h = exHistory(exId).filter(x =
 const setsStr = sets => sets.map(s => `${fmt(+s.w || 0, 1)}×${s.r}`).join(' · ');
 
 /* ================= RENDER ================= */
+function header() {
+  const T = targets(), F = UI.tab === 'fast' ? fastNow() : null;
+  const t = {
+    food: [UI.date === dkey() ? 'Bugün' : prettyDate(UI.date), parseKey(UI.date).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })],
+    fast: ['Aralıklı oruç', `${fmt(fastGoalH(), 1)}:${fmt(winLenH(), 1)} · ${S.fasting.start}–${S.fasting.end}`],
+    gym: ['Antrenman', `Bu hafta ${weekStats(weekStart(new Date())).n} antrenman`],
+    profile: ['Profil', S.profile.name ? `Merhaba, ${S.profile.name}` : `Günlük hedef ${fmt(T.kcal)} kcal`],
+  }[UI.tab];
+  $('#ptitle').innerHTML = `${LOGO}<div><h1>${esc(t[0])}</h1><div class="sub">${esc(t[1])}</div></div>`;
+  let r = '';
+  if (S.active) r += `<button class="chip live" data-act="openWorkout">${ic('dumbbell', 'sm')}<span id="topTimer">${clockStr(Date.now() - S.active.start)}</span></button>`;
+  else if (UI.tab === 'food' && UI.date !== dkey()) r += `<button class="chip" data-act="goToday">Bugüne dön</button>`;
+  if (UI.tab === 'fast') r += `<button class="iconbtn" data-act="fastSettings" aria-label="Oruç programı">${ic('settings')}</button>`;
+  if (UI.tab === 'gym') r += `<button class="iconbtn" data-act="editTpl" data-id="" aria-label="Yeni program">${ic('plus')}</button>`;
+  if (UI.tab === 'profile') r += `<button class="iconbtn" data-act="openSettings" aria-label="Ayarlar">${ic('settings')}</button>`;
+  $('#topRight').innerHTML = r;
+}
 function render() {
+  const changed = UI.lastTab !== UI.tab; UI.lastTab = UI.tab;
+  document.body.dataset.tab = UI.tab;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
   const v = $('#view');
   v.innerHTML = { food: renderFood, fast: renderFast, gym: renderGym, profile: renderProfile }[UI.tab]();
-  $('#topRight').innerHTML = S.active ? `<button class="chip on" data-act="openWorkout">🏋️ <span id="topTimer">${clockStr(Date.now() - S.active.start)}</span></button>` : `<span class="chip">${prettyDate(dkey())}</span>`;
+  header();
+  if (changed || UI.animate) {
+    UI.animate = false;
+    [...v.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 10)));
+    v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
+    clearTimeout(render._t); render._t = setTimeout(() => v.classList.remove('enter'), 1300);
+    countUp(v);
+  }
+  if (!S.profile.onboarded && !UI.obShown) { UI.obShown = true; onboarding(0); }
+}
+function countUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  $$('[data-count]', root).forEach(el => {
+    const to = +el.dataset.count, dec = +(el.dataset.dec || 0), t0 = performance.now(), d = 800;
+    const step = now => { const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(to * e, dec); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
 }
 
 /* ---------- KALORİ ---------- */
+function dayStrip() {
+  const ws = weekStart(parseKey(UI.date)), T = targets(), today = dkey();
+  let h = `<div class="dstrip"><button class="nav" data-act="dayShift" data-d="-7" aria-label="Önceki hafta">${ic('chevL')}</button>`;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i), k = dkey(d), kc = dayTotals(k).kcal, p = Math.min(1, kc / T.kcal), r = 15, c = 2 * Math.PI * r;
+    const col = kc > T.kcal * 1.1 ? 'var(--red)' : 'var(--accent)';
+    h += `<button class="dday ${k === UI.date ? 'sel' : ''} ${k === today ? 'today' : ''} ${k > today ? 'future' : ''}" data-act="pickDay" data-k="${k}">${DN[i]}<span class="dr"><svg width="34" height="34"><circle cx="17" cy="17" r="${r}" fill="none" stroke="var(--track)" stroke-width="3"/>${kc ? `<circle cx="17" cy="17" r="${r}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/>` : ''}</svg>${d.getDate()}</span></button>`;
+  }
+  return h + `<button class="nav" data-act="dayShift" data-d="7" aria-label="Sonraki hafta">${ic('chevR')}</button></div>`;
+}
+const kline = (icon, col, label, val) => `<div class="kline"><span class="d" style="background:color-mix(in srgb,${col} 14%,transparent);color:${col}">${ic(icon, 'sm')}</span><div><div class="t">${label}</div><div class="v">${val}</div></div></div>`;
 function renderFood() {
-  const k = UI.date, T = targets(), t = dayTotals(k), rem = T.kcal - t.kcal;
-  const list = (S.foods[k] || []).slice().sort((a, b) => a.ts - b.ts);
-  let h = `<div class="datenav"><button class="iconbtn" data-act="dayShift" data-d="-1">‹</button><div class="d">${prettyDate(k)}<div class="small muted" style="font-family:Inter,sans-serif;font-weight:400">${parseKey(k).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</div></div><button class="iconbtn" data-act="dayShift" data-d="1">›</button></div>`;
-  h += `<div class="card"><div class="row" style="align-items:center;gap:16px">
-    ${ring(t.kcal / T.kcal, t.kcal > T.kcal * 1.05 ? 'var(--red)' : 'var(--lime)', 142, 13, `<div class="big">${fmt(t.kcal)}</div><div class="tiny muted">/ ${fmt(T.kcal)} kcal</div><div class="small" style="margin-top:4px;color:${rem >= 0 ? 'var(--green)' : 'var(--red)'}">${rem >= 0 ? fmt(rem) + ' kaldı' : fmt(-rem) + ' fazla'}</div>`)}
-    <div style="flex:1">${bar('Protein', t.p, T.protein, 'var(--blue)')}${bar('Karbonhidrat', t.c, T.carbs, 'var(--lime)')}${bar('Yağ', t.f, T.fat, 'var(--orange)')}</div></div>
-    <div class="micros"><span class="chip">🌾 Lif ${fmt(t.fib, 1)}/${T.fiber}g</span><span class="chip">🍬 Şeker ${fmt(t.sug, 1)}/${T.sugar}g</span><span class="chip" style="${t.na > T.sodium ? 'color:var(--red)' : ''}">🧂 Sodyum ${fmt(t.na)}/${T.sodium}mg</span>${burnOn(k) ? `<span class="chip" style="color:var(--orange)">🔥 Yakılan ${fmt(burnOn(k))} kcal</span>` : ''}</div></div>`;
+  const k = UI.date, T = targets(), t = dayTotals(k), burn = burnOn(k), rem = T.kcal - t.kcal;
+  let h = dayStrip();
+  h += `<div class="card"><div class="khero">
+    ${ring(t.kcal / T.kcal, t.kcal > T.kcal * 1.05 ? 'var(--red)' : 'var(--accent)', 140, 13, `<div class="big" data-count="${Math.round(Math.abs(rem))}">${fmt(Math.abs(rem))}</div><div class="tiny muted" style="margin-top:5px;font-weight:700">${rem >= 0 ? 'kcal kaldı' : 'kcal fazla'}</div>`)}
+    <div class="kside">${kline('utensils', 'var(--green)', 'Yenen', fmt(t.kcal) + ' kcal')}${kline('flame', 'var(--orange)', 'Yakılan', fmt(burn) + ' kcal')}${kline('target', 'var(--blue)', 'Hedef', fmt(T.kcal) + ' kcal')}</div></div>
+    <div class="micros"><span class="chip">Lif <b>${fmt(t.fib, 1)}</b>/${T.fiber}g</span><span class="chip">Şeker <b>${fmt(t.sug, 1)}</b>/${T.sugar}g</span><span class="chip" style="${t.na > T.sodium ? 'color:var(--red)' : ''}">Sodyum <b>${fmt(t.na)}</b>/${fmt(T.sodium)}mg</span></div></div>`;
+  const mac = (l, v, tg, col) => `<div class="mac">${ring(v / tg, col, 62, 7, `<span style="font-weight:800;font-size:12.5px">%${fmt(Math.min(999, v / tg * 100))}</span>`)}<div><div class="l">${l}</div><div class="v">${fmt(v)}<span> / ${fmt(tg)}g</span></div></div></div>`;
+  h += `<div class="macs">${mac('Protein', t.p, T.protein, 'var(--blue)')}${mac('Karbonhidrat', t.c, T.carbs, 'var(--amber)')}${mac('Yağ', t.f, T.fat, 'var(--pink)')}</div>`;
+  h += `<div class="actions"><button class="act pri" data-act="photoFood"><span class="ib">${ic('camera')}</span>Fotoğrafla ekle</button><button class="act" data-act="barcode"><span class="ib">${ic('barcode')}</span>Barkod</button><button class="act" data-act="addFood"><span class="ib">${ic('search')}</span>Ara</button></div>`;
   h += waterCard(k);
-  h += `<div class="grid3" style="margin-bottom:12px"><button class="btn pri" data-act="photoFood">📷 Fotoğraf</button><button class="btn" data-act="barcode">▥ Barkod</button><button class="btn" data-act="addFood">🔍 Ara</button></div>`;
-  h += `<div class="card">`;
-  if (!list.length) h += `<div class="hero-empty"><div class="e">🍽️</div>Bu gün için kayıt yok.<br><span class="small">Fotoğraf çek ya da yemek ara.</span></div>`;
-  mealGroups(k).forEach((m, i) => {
-    const items = m.items.filter(x => x.e).map(x => x.e); if (!items.length) return;
-    h += `<div class="meal-h"><span>${i + 1}. öğün <span class="small muted" style="font-weight:500">· ${timeStr(m.start)}</span> ${m.off ? '<span class="badge">program dışı</span>' : ''}</span><span class="small muted">${fmt(m.kcal)} kcal</span></div>`;
-    items.forEach(e => { const n = nut(e); h += `<div class="item tap" data-act="editFood" data-id="${e.id}"><div class="grow"><div class="name">${e.ai ? '✨ ' : ''}${esc(e.name)}</div><div class="small muted">${fmt(e.grams)} g · ${timeStr(e.ts)} · Pro ${fmt(n.p)}g · Karb ${fmt(n.c)}g · Yağ ${fmt(n.f)}g</div></div><div class="k">${fmt(n.kcal)}</div></div>`; });
+  const groups = mealGroups(k).filter(m => m.items.some(x => x.e));
+  h += `<div class="sec"><h3>Öğünler</h3><span class="small">${groups.length ? groups.length + ' öğün · ' + fmt(t.kcal) + ' kcal' : ''}</span></div>`;
+  if (!groups.length) h += `<div class="card hero-empty"><div class="e">${ic('utensils', 'lg')}</div><b>Henüz öğün yok</b>Fotoğraf çek, barkod okut ya da yemek ara.</div>`;
+  groups.forEach((m, i) => {
+    h += `<div class="meal"><div class="mh"><span class="no">${i + 1}</span><div style="flex:1"><b>${i + 1}. öğün</b> <span class="small muted">${timeStr(m.start)}</span> ${m.off ? '<span class="badge">program dışı</span>' : ''}</div><b>${fmt(m.kcal)} <span class="small muted" style="font-weight:600">kcal</span></b></div>`;
+    m.items.filter(x => x.e).forEach(({ e }) => { const n = nut(e); h += `<div class="item tap" data-act="editFood" data-id="${e.id}"><div class="grow"><div class="name">${e.ai ? '<span style="color:var(--accent)">' + ic('sparkles', 'sm') + '</span> ' : ''}${esc(e.name)}</div><div class="small muted">${fmt(e.grams)} g · Pro ${fmt(n.p)}g · Karb ${fmt(n.c)}g · Yağ ${fmt(n.f)}g</div></div><div class="k">${fmt(n.kcal)}</div></div>`; });
+    h += `</div>`;
   });
-  h += `</div>`;
-  h += `<div class="card">${monthGrid(UI.calMonth, 'calNav', (dk, d) => {
+  h += `<div class="sec"><h3>Aylık görünüm</h3></div><div class="card">${monthGrid(UI.calMonth, 'calNav', (dk, d) => {
     const tt = dayTotals(dk), has = (S.foods[dk] || []).length; let cls = '';
     if (has) cls = tt.kcal > T.kcal * 1.1 ? 'over' : tt.kcal < T.kcal * .8 ? 'under' : 'good';
     return `<div class="c ${cls} ${dk === UI.date ? 'sel' : ''} ${dk === dkey() ? 'today' : ''}" data-act="pickDay" data-k="${dk}"><span class="n">${d}</span>${has ? `<span class="v">${fmt(tt.kcal)}</span>` : ''}</div>`;
-  })}<div class="legend"><span><i style="background:rgba(61,220,132,.5)"></i>Hedefte</span><span><i style="background:rgba(76,195,255,.5)"></i>Altında</span><span><i style="background:rgba(255,90,90,.5)"></i>Üstünde</span></div></div>`;
+  })}<div class="legend"><span><i style="background:var(--green)"></i>Hedefte</span><span><i style="background:var(--blue)"></i>Altında</span><span><i style="background:var(--red)"></i>Üstünde</span></div></div>`;
   return h;
 }
 const burnOn = k => S.workouts.filter(w => w.date === k).reduce((a, w) => a + wKcal(w), 0);
 const waterTarget = () => Math.round((+S.profile.weight || 75) * 35 / 250) * 250;
 function waterCard(k) {
   const ml = S.water[k] || 0, tgt = waterTarget(), n = Math.ceil(tgt / 250), full = Math.floor(ml / 250);
-  return `<div class="card tight"><div class="row between"><div style="flex:none"><b>💧 Su</b> <span class="small muted">${fmt(ml)} / ${fmt(tgt)} ml</span></div><div class="row" style="flex:none;gap:6px"><button class="iconbtn" data-act="water" data-d="-250">−</button><button class="iconbtn" data-act="water" data-d="250" style="background:var(--blue);color:#06202d;border-color:var(--blue)">+</button></div></div>
-  <div class="water">${Array.from({ length: Math.max(n, full) }, (_, i) => `<span class="${i < full ? 'on' : ''}" data-act="waterSet" data-n="${i + 1}"></span>`).join('')}</div><div class="tiny muted">Her bardak 250 ml · hedef kilonun × 35 ml</div></div>`;
+  return `<div class="card tight"><div class="row between"><div class="row" style="flex:none;gap:10px"><span class="iconbtn" style="background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)">${ic('drop')}</span><div><b>Su</b><div class="small muted">${fmt(ml)} / ${fmt(tgt)} ml</div></div></div><div class="row" style="flex:none;gap:6px"><button class="iconbtn" data-act="water" data-d="-250" aria-label="Azalt">${ic('minus')}</button><button class="iconbtn" data-act="water" data-d="250" style="background:var(--blue);color:#fff" aria-label="Bir bardak ekle">${ic('plus')}</button></div></div>
+  <div class="water">${Array.from({ length: Math.max(n, full) }, (_, i) => `<span class="${i < full ? 'on' : ''}" data-act="waterSet" data-n="${i + 1}"></span>`).join('')}</div><div class="tiny muted">Bardak 250 ml · hedef kilon × 35 ml</div></div>`;
 }
 function openAddFood() {
   openSheet(`<h3>Yemek ekle</h3><input id="fq" placeholder="Ara: tavuk, pilav, yumurta…" autocomplete="off">
@@ -404,46 +495,46 @@ function addAi() {
 /* ---------- ORUÇ ---------- */
 function renderFast() {
   const F = fastNow(), goal = fastGoalH(), fd = fastByDay();
+  const dayT = ts => { const d = new Date(ts), k = dkey(d); return (k === dkey() ? '' : k === dkey(addDays(new Date(), 1)) ? 'Yarın ' : k === dkey(addDays(new Date(), -1)) ? 'Dün ' : DN[wdx(d)] + ' ') + timeStr(ts); };
   let h = `<div class="card"><div class="fasthero">`;
   if (F.eating) {
-    h += `<div class="status eating">🍴 Yeme penceresi açık</div>`;
-    h += ring((F.now - F.ws) / (F.we - F.ws), 'var(--green)', 220, 16, `<div class="tiny muted">Pencere kapanmasına</div><div class="huge" id="fClock">${clockStr(F.we - F.now)}</div><div class="small muted" style="margin-top:6px">${S.fasting.start} – ${S.fasting.end}</div>`);
-    h += `<div class="small muted" style="margin-top:12px">Son yemek: ${timeStr(F.last)} · ${durStr(F.now - F.last)} önce</div>`;
+    h += `<div class="status eating"><span class="lv"></span>Yeme penceresi açık</div>`;
+    h += ring((F.now - F.ws) / (F.we - F.ws), 'var(--green)', 230, 16, `<div class="tiny muted" style="font-weight:700">Pencerenin kapanmasına</div><div class="huge" id="fClock" style="margin:6px 0">${clockStr(F.we - F.now)}</div><div class="small muted">${S.fasting.start} – ${S.fasting.end}</div>`);
+    h += `<div class="fmeta"><div><div class="l">Son öğün</div><div class="v">${timeStr(F.last)}</div></div><div><div class="l">Oruç başlıyor</div><div class="v">${dayT(F.we)}</div></div></div>`;
   } else {
-    const st = stageAt(F.elapsedH), nxt = FAST_STAGES.find(x => x.h > F.elapsedH);
-    h += `<div class="status fasting">${st.ic} Oruçtasın${F.inWin ? ' · pencere açık, ilk öğünü kaydet' : ''}</div>`;
-    h += ring(F.elapsedH / goal, 'url(#fg)', 220, 16, `<div class="tiny muted">Oruç süresi</div><div class="huge" id="fClock">${clockStr(F.now - F.fastStart)}</div><div class="small muted" style="margin-top:6px">Hedef ${fmt(goal, 1)} saat · %${fmt(Math.min(999, F.elapsedH / goal * 100))}</div>`).replace('<svg ', `<svg `).replace('</svg>', `<defs><linearGradient id="fg"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff5d8f"/></linearGradient></defs></svg>`);
-    h += `<div class="small muted" style="margin-top:12px">${F.last ? `Son yemek: ${new Date(F.last).toLocaleString('tr-TR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Henüz yemek kaydı yok — plana göre hesaplanıyor'}${!F.inWin ? ` · Pencere ${durStr(F.nextOpen - F.now)} sonra açılır` : ''}</div>`;
-    if (nxt) h += `<div class="small" style="margin-top:4px">${nxt.ic} <b>${nxt.t}</b> evresine ${durStr((nxt.h - F.elapsedH) * H)}</div>`;
+    const nxt = FAST_STAGES.find(x => x.h > F.elapsedH), pct = Math.round(F.elapsedH / goal * 100);
+    h += `<div class="status fasting"><span class="lv"></span>Oruçtasın${F.inWin ? ' · ilk öğününü kaydet' : ''}</div>`;
+    h += ring(F.elapsedH / goal, 'url(#fg)', 230, 16, `<div class="tiny muted" style="font-weight:700">Geçen süre · %${fmt(Math.min(999, pct))}</div><div class="huge" id="fClock" style="margin:6px 0">${clockStr(F.now - F.fastStart)}</div><div class="small muted">${nxt ? `${nxt.ic} ${nxt.t}: ${durStr((nxt.h - F.elapsedH) * H)}` : 'Tüm evreler tamam'}</div>`).replace('</svg>', `<defs><linearGradient id="fg"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>`);
+    h += `<div class="fmeta"><div><div class="l">Başlangıç</div><div class="v">${dayT(F.fastStart)}</div></div><div><div class="l">Hedef (${fmt(goal, 1)} sa)</div><div class="v">${dayT(F.fastStart + goal * H)}</div></div></div>`;
   }
   h += `</div>`;
   const eh = F.eating ? 0 : F.elapsedH, cur = stageAt(eh), pct = Math.min(1, eh / 24);
   h += `<div class="stages"><div class="bar" style="width:calc((100% - 24px) * ${pct})"></div>${FAST_STAGES.map(s => `<div class="stg ${eh >= s.h ? 'on' : ''} ${s === cur ? 'cur' : ''}"><div class="b">${s.ic}</div><div class="h">${s.h}s</div></div>`).join('')}</div>`;
-  h += `<div class="stageinfo"><div class="e">${cur.ic}</div><div><b>${cur.t}</b><div class="small muted">${cur.d}</div></div></div>`;
+  h += `<div class="stageinfo"><div class="e">${cur.ic}</div><div><b>${cur.t}</b><div class="small muted">${cur.d}</div></div></div><div class="tiny muted" style="margin-top:10px;text-align:center">Evre süreleri yaklaşıktır, kişiden kişiye değişir.</div>`;
   h += `</div>`;
   h += mealsCard(F);
   // plan
-  h += `<div class="card"><div class="card-h"><h3>Programın</h3><button class="btn sm" data-act="fastSettings">Düzenle</button></div>
-  <div class="grid3"><div class="stat"><div class="v" style="font-size:15px">${S.fasting.start}–${S.fasting.end}</div><div class="l">Yeme penceresi</div></div><div class="stat"><div class="v">${fmt(goal, 1)}:${fmt(winLenH(), 1)}</div><div class="l">Oruç : yeme</div></div><div class="stat"><div class="v">${S.fasting.mealTimes.length}</div><div class="l">Öğün hatırlatıcı</div></div></div>
-  <div class="row" style="flex-wrap:wrap;margin-top:10px;gap:6px">${S.fasting.mealTimes.map(t => `<span class="chip">🔔 ${t}</span>`).join('')}${S.fasting.notify ? '' : `<button class="chip" data-act="askNotify" style="border-color:var(--orange);color:var(--orange)">Bildirimleri aç</button>`}</div></div>`;
+  h += `<div class="sec"><h3>Programın</h3><button class="btn sm" data-act="fastSettings">${ic('pencil', 'sm')} Düzenle</button></div><div class="card">
+  <div class="grid3"><div class="stat"><div class="v" style="font-size:14px">${S.fasting.start}–${S.fasting.end}</div><div class="l">Yeme penceresi</div></div><div class="stat"><div class="v">${fmt(goal, 1)}:${fmt(winLenH(), 1)}</div><div class="l">Oruç : yeme</div></div><div class="stat"><div class="v">${S.fasting.mealTimes.length}</div><div class="l">Hatırlatıcı</div></div></div>
+  <div class="row" style="flex-wrap:wrap;margin-top:12px;gap:6px">${S.fasting.mealTimes.map(t => `<span class="chip" style="flex:none">${ic('bell', 'sm')} ${t}</span>`).join('')}${S.fasting.notify ? '' : `<button class="chip" data-act="askNotify" style="flex:none;background:color-mix(in srgb,var(--orange) 14%,transparent);color:var(--orange)">Bildirimleri aç</button>`}</div></div>`;
 
   // bu hafta
   const ws = weekStart(new Date()); let sum = 0, cnt = 0, hit = 0;
-  h += `<div class="card"><div class="card-h"><h3>Bu hafta</h3><span class="small muted">hedef ${fmt(goal, 1)}s</span></div><div class="fweek">`;
+  h += `<div class="sec"><h3>Bu hafta</h3><span class="small">hedef ${fmt(goal, 1)} saat</span></div><div class="card"><div class="fweek">`;
   for (let i = 0; i < 7; i++) {
     const k = dkey(addDays(ws, i)), r = fd[k], hrs = r?.hours;
     if (hrs != null && !r.ongoing) { sum += hrs; cnt++; if (hrs >= goal - .25) hit++; }
-    h += `<div class="f"><div class="small muted">${DN[i]}</div><div class="bar"><i style="height:${hrs != null ? Math.max(4, Math.min(46, hrs / 24 * 46)) : 0}px;${r?.ongoing ? 'opacity:.5' : ''}"></i></div><div class="h">${hrs != null ? fmt(hrs, 0) + 'H' : '—'}</div>${r?.off ? '<span class="badge">dışı</span>' : r?.ongoing ? '<span class="badge o">sürüyor</span>' : ''}</div>`;
+    h += `<div class="f"><div class="small muted">${DN[i]}</div><div class="bar"><i style="height:${hrs != null ? Math.max(4, Math.min(46, hrs / 24 * 46)) : 0}px;${r?.ongoing ? 'opacity:.5' : ''}"></i></div><div class="h">${hrs != null ? fmt(hrs, 0) + 'H' : '—'}</div>${r?.off ? '<span class="badge">dışı</span>' : r?.ongoing ? '<span class="badge o">şimdi</span>' : ''}</div>`;
   }
   h += `</div><div class="grid3" style="margin-top:12px"><div class="stat"><div class="v">${cnt ? fmt(sum / cnt, 1) : '—'}s</div><div class="l">Ortalama</div></div><div class="stat"><div class="v">${hit}/${cnt}</div><div class="l">Hedefe ulaşılan</div></div><div class="stat"><div class="v">${fmt(Math.max(0, ...Object.values(fd).filter(x => x.hours != null && !x.ongoing).map(x => x.hours)), 1)}s</div><div class="l">En uzun</div></div></div>
   <div class="tiny muted" style="margin-top:8px">Süre: o günün son yemeğinden ertesi günün ilk yemeğine kadar. <span class="badge">dışı</span> = program dışı yeme var.</div></div>`;
 
   // takvim
   UI.fastMonth = UI.fastMonth || UI.calMonth;
-  h += `<div class="card">${monthGrid(UI.fastMonth, 'fastCalNav', (k, d) => {
+  h += `<div class="sec"><h3>Aylık görünüm</h3></div><div class="card">${monthGrid(UI.fastMonth, 'fastCalNav', (k, d) => {
     const r = fd[k], hrs = r?.hours; const cls = hrs == null ? '' : hrs >= goal - .25 ? 'fast2' : 'fast1';
     return `<div class="c ${cls} ${k === dkey() ? 'today' : ''}" data-act="fastDay" data-k="${k}">${r?.off ? '<span class="dot"></span>' : ''}<span class="n">${d}</span>${hrs != null ? `<span class="v">${fmt(hrs, 0)}H</span>` : ''}</div>`;
-  })}<div class="legend"><span><i style="background:rgba(255,138,61,.6)"></i>Hedefe ulaşıldı</span><span><i style="background:rgba(255,138,61,.25)"></i>Hedefin altında</span><span><i style="background:var(--pink);border-radius:9px"></i>Program dışı yeme</span></div></div>`;
+  })}<div class="legend"><span><i style="background:var(--orange)"></i>Hedefe ulaşıldı</span><span><i style="background:color-mix(in srgb,var(--orange) 35%,transparent)"></i>Hedefin altında</span><span><i style="background:var(--pink);border-radius:9px"></i>Program dışı yeme</span></div></div>`;
   return h;
 }
 // yeme kayıtlarını öğünlere böl (60 dk içindeki kayıtlar aynı öğün)
@@ -461,15 +552,15 @@ function mealsCard(F) {
   let k = dkey(), groups = mealGroups(k), label = 'Bugünkü öğünler';
   if (!groups.length) { const y = dkey(addDays(new Date(), -1)); groups = mealGroups(y); if (groups.length) { k = y; label = 'Dünkü öğünler'; } }
   const tot = groups.reduce((a, m) => a + m.kcal, 0);
-  let h = `<div class="card"><div class="card-h"><h3>🍽️ ${label}</h3><span class="small muted">${groups.length ? fmt(tot) + ' kcal' : ''}</span></div>`;
-  if (!groups.length) h += `<div class="small muted" style="margin-bottom:12px">Henüz öğün yok. Kalori sekmesine yemek eklediğinde burada 1. öğün, 2. öğün… olarak görünür ve oruç sayacın otomatik başlar.</div>`;
+  let h = `<div class="sec"><h3>${label}</h3><span class="small">${groups.length ? fmt(tot) + ' kcal' : ''}</span></div><div class="card">`;
+  if (!groups.length) h += `<div class="small muted" style="margin-bottom:12px">Henüz öğün yok. Kalori sekmesine yemek eklediğinde burada 1. öğün, 2. öğün… olarak görünür ve oruç sayacın kendiliğinden başlar.</div>`;
   groups.forEach((m, i) => {
     const names = m.items.map(x => x.e ? x.e.name : 'Kalorisiz kayıt');
-    h += `<div class="item tap" data-act="mealOpen" data-k="${k}" data-t="${m.start}"><div class="grow"><div class="name">${i + 1}. öğün <span class="muted small" style="font-weight:500">· ${timeStr(m.start)}</span> ${m.off ? '<span class="badge">program dışı</span>' : ''}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(names.join(', '))}</div></div><div class="k">${fmt(m.kcal)}<div class="tiny muted" style="font-weight:400">kcal</div></div></div>`;
-    const nx = groups[i + 1]; if (nx) h += `<div class="tiny muted" style="text-align:center;padding:2px 0">⏳ ${durStr(nx.start - m.end)} ara</div>`;
+    h += `<div class="item tap" data-act="mealOpen" data-k="${k}" data-t="${m.start}"><span class="iconbtn" style="background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green);font-weight:800">${i + 1}</span><div class="grow"><div class="name">${i + 1}. öğün <span class="muted small" style="font-weight:600">· ${timeStr(m.start)}</span> ${m.off ? '<span class="badge">program dışı</span>' : ''}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(names.join(', '))}</div></div><div class="k">${fmt(m.kcal)}<div class="tiny muted" style="font-weight:600">kcal</div></div></div>`;
+    const nx = groups[i + 1]; if (nx) h += `<div class="tiny muted" style="text-align:center;padding:4px 0;font-weight:600">${ic('clock', 'sm')} ${durStr(nx.start - m.end)} ara</div>`;
   });
-  h += `<div class="grid2" style="margin-top:12px"><button class="btn org" data-act="mealAdd">+ Öğün ekle</button><button class="btn" data-act="mealPhoto">📷 Fotoğrafla</button></div>
-  <div class="tiny muted" style="margin-top:10px;text-align:center">Öğünler kalori sekmesindeki kayıtlardan gelir; 1 saat içinde eklenenler aynı öğün sayılır. Evre süreleri yaklaşıktır, kişiden kişiye değişir.</div></div>`;
+  h += `<div class="grid2" style="margin-top:12px"><button class="btn" data-act="mealAdd">${ic('plus', 'sm')} Öğün ekle</button><button class="btn" data-act="mealPhoto">${ic('camera', 'sm')} Fotoğrafla</button></div>
+  <div class="tiny muted" style="margin-top:10px;text-align:center">Öğünler kalori kayıtlarından gelir; 1 saat içinde eklenenler aynı öğün sayılır.</div></div>`;
   return h;
 }
 function fastDaySheet(k) {
@@ -485,7 +576,7 @@ function fastSettings() {
   openSheet(`<h3>Oruç programı</h3><div class="small muted">Hazır planlar</div>
   <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${[['16:8', '12:00', '20:00'], ['18:6', '12:00', '18:00'], ['20:4', '14:00', '18:00'], ['OMAD', '17:00', '18:00']].map(([n, a, b]) => `<button class="chip" data-act="fastPreset" data-a="${a}" data-b="${b}">${n} (${a}–${b})</button>`).join('')}</div>
   <div class="grid2"><div><label>Pencere başlangıcı</label><input id="fs" type="time" value="${f.start}"></div><div><label>Pencere bitişi</label><input id="fe" type="time" value="${f.end}"></div></div>
-  <label>Öğün hatırlatıcı saatleri</label><div id="mts">${f.mealTimes.map(t => `<div class="row" style="margin-bottom:6px"><input type="time" class="mt" value="${t}"><button class="iconbtn" data-act="rmMt">✕</button></div>`).join('')}</div>
+  <label>Öğün hatırlatıcı saatleri</label><div id="mts">${f.mealTimes.map(t => `<div class="row" style="margin-bottom:6px"><input type="time" class="mt" value="${t}"><button class="iconbtn" data-act="rmMt">${ic('x', 'sm')}</button></div>`).join('')}</div>
   <button class="btn sm" data-act="addMt">+ Hatırlatıcı ekle</button>
   <p class="tiny muted">Hatırlatıcılar; pencere açıldığında, kapanmadan 15 dk önce ve öğün saatlerinde bildirim gönderir. Tarayıcı sürümünde uygulama açıkken (veya ana ekrana eklenmiş PWA arka plandayken kısa süre) çalışır.</p>
   <button class="btn pri block" data-act="saveFast">Kaydet</button>`);
@@ -508,7 +599,7 @@ async function notify(title, body) {
 /* ---------- ANTRENMAN ---------- */
 function renderGym() {
   let h = `<div class="seg">${[['week', 'Hafta'], ['programs', 'Programlar'], ['progress', 'İlerleme'], ['history', 'Geçmiş']].map(([v, n]) => `<button class="${UI.gymView === v ? 'on' : ''}" data-act="gymView" data-v="${v}">${n}</button>`).join('')}</div>`;
-  if (S.active) h += `<div class="card today-cta tap" data-act="openWorkout"><div class="row between"><div><b>🏋️ ${esc(S.active.name)}</b><div class="small muted">Devam eden antrenman · <span id="gymTimer">${clockStr(Date.now() - S.active.start)}</span></div></div><span class="btn sm pri" style="flex:none">Devam et</span></div></div>`;
+  if (S.active) h += `<div class="card today-cta tap" data-act="openWorkout"><div class="row between"><div><b>${esc(S.active.name)}</b><div class="small">Devam eden antrenman · <span id="gymTimer">${clockStr(Date.now() - S.active.start)}</span></div></div><span class="btn sm pri" style="flex:none">Devam et ${ic('chevR', 'sm')}</span></div></div>`;
   return h + { week: gymWeek, programs: gymPrograms, progress: gymProgress, history: gymHistory }[UI.gymView]();
 }
 function gymWeek() {
@@ -516,18 +607,18 @@ function gymWeek() {
   let h = '';
   if (!S.active && UI.weekOff === 0) {
     const tpls = S.templates.filter(t => t.days.includes(tw)), doneToday = S.workouts.filter(w => w.date === today);
-    h += `<div class="card today-cta"><div class="small muted">${DNF[tw]}</div>`;
-    if (doneToday.length) h += `<h2>✅ ${esc(doneToday.map(w => w.name).join(', '))} tamamlandı</h2><div class="small muted">${fmt(doneToday.reduce((a, w) => a + wVol(w), 0))} kg hacim · ${fmt(doneToday.reduce((a, w) => a + wKcal(w), 0))} kcal</div>`;
-    else if (tpls.length) h += `<h2>Bugün: ${esc(tpls.map(t => t.name).join(' + '))} günü</h2><div class="small muted" style="margin-bottom:12px">${tpls[0].exercises.map(e => exById(e.exId).name).join(' · ')}</div>${tpls.map(t => `<button class="btn pri block" style="margin-bottom:6px" data-act="startW" data-id="${t.id}">▶ ${esc(t.name)} antrenmanını başlat</button>`).join('')}`;
-    else h += `<h2>Dinlenme günü 😌</h2><div class="small muted" style="margin-bottom:10px">Yine de antrenman yapmak istersen:</div>`;
-    h += `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${S.templates.filter(t => !tpls.includes(t)).map(t => `<button class="chip" data-act="startW" data-id="${t.id}">▶ ${esc(t.name)}</button>`).join('')}<button class="chip" data-act="startW" data-id="">▶ Boş antrenman</button><button class="chip" data-act="startCardio">🏃 Sadece kardiyo</button></div></div>`;
+    h += `<div class="card today-cta"><div class="small" style="font-weight:700">${DNF[tw]}</div>`;
+    if (doneToday.length) h += `<h2 style="margin-top:4px">${esc(doneToday.map(w => w.name).join(', '))} tamamlandı</h2><div class="small">${fmt(doneToday.reduce((a, w) => a + wVol(w), 0))} kg hacim · ${fmt(doneToday.reduce((a, w) => a + wKcal(w), 0))} kcal yakıldı. Harika iş!</div>`;
+    else if (tpls.length) h += `<h2 style="margin-top:4px">Bugün ${esc(tpls.map(t => t.name).join(' + '))} günü</h2><div class="small" style="margin-bottom:14px">${tpls[0].exercises.length} hareket · ${tpls[0].exercises.slice(0, 3).map(e => exById(e.exId).name).join(', ')}${tpls[0].exercises.length > 3 ? '…' : ''}</div>${tpls.map(t => `<button class="btn pri block" style="margin-bottom:6px" data-act="startW" data-id="${t.id}">${ic('play', 'sm')} ${esc(t.name)} antrenmanını başlat</button>`).join('')}`;
+    else h += `<h2 style="margin-top:4px">Dinlenme günü</h2><div class="small" style="margin-bottom:10px">Kasların toparlanıyor. Yine de çalışmak istersen:</div>`;
+    h += `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${S.templates.filter(t => !tpls.includes(t)).map(t => `<button class="chip" style="flex:none" data-act="startW" data-id="${t.id}">${esc(t.name)}</button>`).join('')}<button class="chip" style="flex:none" data-act="startW" data-id="">Boş antrenman</button><button class="chip" style="flex:none" data-act="startCardio">Sadece kardiyo</button></div></div>`;
   }
-  h += `<div class="card"><div class="card-h"><button class="iconbtn" data-act="weekNav" data-d="-1">‹</button><h3>${ws.getDate()} ${MN[ws.getMonth()].slice(0, 3)} – ${addDays(ws, 6).getDate()} ${MN[addDays(ws, 6).getMonth()].slice(0, 3)}</h3><button class="iconbtn" data-act="weekNav" data-d="1">›</button></div><div class="week">`;
+  h += `<div class="card"><div class="card-h"><button class="iconbtn" data-act="weekNav" data-d="-1" aria-label="Önceki hafta">${ic('chevL', 'sm')}</button><h3>${ws.getDate()} ${MN[ws.getMonth()].slice(0, 3)} – ${addDays(ws, 6).getDate()} ${MN[addDays(ws, 6).getMonth()].slice(0, 3)}</h3><button class="iconbtn" data-act="weekNav" data-d="1" aria-label="Sonraki hafta">${ic('chevR', 'sm')}</button></div><div class="week">`;
   let vol = 0, kc = 0, n = 0;
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i), k = dkey(d), ws_ = S.workouts.filter(w => w.date === k), tp = S.templates.filter(t => t.days.includes(i));
     ws_.forEach(w => { vol += wVol(w); kc += wKcal(w); n++; });
-    h += `<div class="w ${k === today ? 'today' : ''} ${ws_.length ? 'done' : ''}" data-act="weekDay" data-k="${k}"><span class="dn">${DN[i]}</span><span class="dd">${d.getDate()}</span><span class="tp">${esc((ws_.length ? ws_.map(w => w.name) : tp.map(t => t.name)).join(', ') || '—')}</span>${ws_.length ? '<span class="ok">✅</span>' : k < today && tp.length ? '<span class="ok" style="opacity:.5">✖️</span>' : ''}</div>`;
+    h += `<div class="w ${k === today ? 'today' : ''} ${ws_.length ? 'done' : ''}" data-act="weekDay" data-k="${k}"><span class="dn">${DN[i]}</span><span class="dd">${d.getDate()}</span><span class="tp">${esc((ws_.length ? ws_.map(w => w.name) : tp.map(t => t.name)).join(', ') || '—')}</span>${ws_.length ? `<span class="ok">${ic('check', 'sm')}</span>` : k < today && tp.length ? '<span class="miss">–</span>' : ''}</div>`;
   }
   const prev = UI.weekOff === 0 ? periodStats(prevSamePoint('week')) : weekStats(addDays(ws, -7));
   h += `</div><div class="grid3" style="margin-top:12px"><div class="stat"><div class="v">${n}</div><div class="l">Antrenman</div></div><div class="stat"><div class="v">${fmt(vol / 1000, 1)}t</div><div class="l">Hacim ${deltaHtml(vol, prev.vol)}</div></div><div class="stat"><div class="v">${fmt(kc)}</div><div class="l">kcal yakıldı</div></div></div></div>`;
@@ -536,24 +627,24 @@ function gymWeek() {
 function weekStats(ws) { const a = dkey(ws), b = dkey(addDays(ws, 7)); const list = S.workouts.filter(w => w.date >= a && w.date < b); return { n: list.length, vol: list.reduce((x, w) => x + wVol(w), 0), kcal: list.reduce((x, w) => x + wKcal(w), 0), sets: list.reduce((x, w) => x + wSets(w), 0) }; }
 const deltaHtml = (cur, prev) => { if (!prev) return ''; const p = (cur - prev) / prev * 100; return `<span class="delta ${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲' : '▼'}${fmt(Math.abs(p))}%</span>`; };
 function gymPrograms() {
-  let h = `<button class="btn pri block" style="margin-bottom:12px" data-act="editTpl" data-id="">+ Yeni program</button>`;
-  if (!S.templates.length) h += `<div class="card hero-empty"><div class="e">📋</div>Henüz program yok.</div>`;
+  let h = `<button class="btn pri block" style="margin-bottom:12px" data-act="editTpl" data-id="">${ic('plus', 'sm')} Yeni program</button>`;
+  if (!S.templates.length) h += `<div class="card hero-empty"><div class="e">${ic('list', 'lg')}</div><b>Henüz program yok</b>İtiş/Çekiş/Bacak gibi günlerini oluştur.</div>`;
   S.templates.forEach(t => {
-    h += `<div class="card"><div class="card-h"><h3>${esc(t.name)}</h3><div class="row" style="flex:none;gap:6px"><button class="btn sm" data-act="editTpl" data-id="${t.id}">Düzenle</button><button class="btn sm pri" data-act="startW" data-id="${t.id}">▶</button></div></div>
-    <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:8px">${t.days.length ? t.days.sort().map(d => `<span class="chip">${DNF[d]}</span>`).join('') : '<span class="small muted">Gün atanmadı</span>'}</div>
+    h += `<div class="card"><div class="card-h"><h3>${esc(t.name)}</h3><div class="row" style="flex:none;gap:6px"><button class="iconbtn" data-act="editTpl" data-id="${t.id}" aria-label="Düzenle">${ic('pencil', 'sm')}</button><button class="iconbtn acc" data-act="startW" data-id="${t.id}" aria-label="Başlat">${ic('play', 'sm')}</button></div></div>
+    <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:8px">${t.days.length ? t.days.sort().map(d => `<span class="chip" style="flex:none">${DNF[d]}</span>`).join('') : '<span class="small muted">Gün atanmadı</span>'}</div>
     ${t.exercises.map(e => `<div class="item"><div class="grow"><div class="name">${esc(exById(e.exId).name)}</div><div class="small muted">${exById(e.exId).muscle}${e.targetWeights?.length ? ' · ' + e.targetWeights.join('-') + ' kg' : ''}</div></div><div class="k">${e.sets}×${e.reps}</div></div>`).join('')}</div>`;
   });
   return h;
 }
 function gymHistory() {
-  const list = sortedW().reverse(); if (!list.length) return `<div class="card hero-empty"><div class="e">🗓️</div>Henüz antrenman kaydı yok.</div>`;
+  const list = sortedW().reverse(); if (!list.length) return `<div class="card hero-empty"><div class="e">${ic('calendar', 'lg')}</div><b>Henüz antrenman yok</b>İlk antrenmanını bitirince burada görünür.</div>`;
   let h = '<div class="card">';
   list.forEach(w => h += `<div class="item tap" data-act="wDetail" data-id="${w.id}"><div class="grow"><div class="name">${esc(w.name)}</div><div class="small muted">${prettyDate(w.date)} · ${w.duration} dk · ${wSets(w)} set${(w.cardio || []).length ? ' · kardiyo' : ''}</div></div><div style="text-align:right"><div class="k">${fmt(wVol(w))} kg</div><div class="small muted">${fmt(wKcal(w))} kcal</div></div></div>`);
   return h + '</div>';
 }
 function gymProgress() {
   const ids = [...new Set(S.workouts.flatMap(w => w.exercises.filter(x => filledSets(x).length).map(x => x.exId)))];
-  if (!ids.length) return `<div class="card hero-empty"><div class="e">📈</div>Antrenman kaydettikçe her hareket için ilerleme grafiklerin burada oluşacak.</div>`;
+  if (!ids.length) return `<div class="card hero-empty"><div class="e">${ic('chart', 'lg')}</div><b>Henüz grafik yok</b>Antrenman kaydettikçe her hareket için ilerleme grafiklerin burada oluşur.</div>`;
   if (!ids.includes(UI.progEx)) UI.progEx = ids[0];
   const hist = exHistory(UI.progEx).slice(-16), ex = exById(UI.progEx), labels = hist.map(x => { const d = parseKey(x.date); return `${d.getDate()}/${d.getMonth() + 1}`; });
   let h = `<div class="card"><label style="margin-top:0">Hareket</label><select data-act-change="progEx">${ids.map(id => `<option value="${id}" ${id === UI.progEx ? 'selected' : ''}>${esc(exById(id).name)}</option>`).join('')}</select>`;
@@ -577,7 +668,7 @@ function drawTpl() {
   <label>Hangi günler?</label><div class="daytog">${DN.map((d, i) => `<button class="${t.days.includes(i) ? 'on' : ''}" data-act="tplDay" data-i="${i}">${d}</button>`).join('')}</div>
   <label>Hareketler</label><div class="tiny muted" style="margin-bottom:6px">Set × tekrar ve her set için hedef ağırlık (örn. 60-80-100-100)</div>
   ${t.exercises.map((e, i) => `<div class="tplex"><div><b class="small">${esc(exById(e.exId).name)}</b></div><input type="number" class="te-s" data-i="${i}" value="${e.sets}" title="set"><input type="number" class="te-r" data-i="${i}" value="${e.reps}" title="tekrar">
-   <div class="w"><input class="te-w" data-i="${i}" value="${(e.targetWeights || []).join('-')}" placeholder="kg: 60-80-100-100" style="text-align:left"><button class="iconbtn" data-act="tplUp" data-i="${i}">↑</button><button class="iconbtn" data-act="tplRm" data-i="${i}">✕</button></div></div>`).join('') || '<div class="small muted">Henüz hareket eklenmedi.</div>'}
+   <div class="w"><input class="te-w" data-i="${i}" value="${(e.targetWeights || []).join('-')}" placeholder="kg: 60-80-100-100" style="text-align:left"><button class="iconbtn" data-act="tplUp" data-i="${i}">${ic('chevL', 'sm').replace('class="ic sm"', 'class="ic sm" style="transform:rotate(90deg)"')}</button><button class="iconbtn" data-act="tplRm" data-i="${i}">${ic('x', 'sm')}</button></div></div>`).join('') || '<div class="small muted">Henüz hareket eklenmedi.</div>'}
   <button class="btn block" style="margin:8px 0 14px" data-act="tplAddEx">+ Hareket ekle</button>
   <button class="btn pri block" data-act="saveTpl">Kaydet</button>${t.isNew ? '' : `<button class="btn danger block" style="margin-top:8px" data-act="delTpl">Programı sil</button>`}`);
 }
@@ -624,23 +715,23 @@ function buildEx(tx) {
 }
 function openWorkout() {
   const a = S.active; if (!a) return;
-  let h = `<div class="row between" style="margin-bottom:10px"><div><h2 style="margin:0">${esc(a.name)}</h2><div class="small muted">${prettyDate(a.date)} · <span id="wTimer">${clockStr(Date.now() - a.start)}</span></div></div><button class="iconbtn" data-act="closeSheet" title="Küçült">▾</button></div>`;
+  let h = `<div class="row between" style="margin-bottom:10px"><div><h2 style="margin:0">${esc(a.name)}</h2><div class="small muted">${prettyDate(a.date)} · <span id="wTimer">${clockStr(Date.now() - a.start)}</span></div></div><button class="iconbtn" data-act="closeSheet" title="Küçült">${ic('chevD')}</button></div>`;
   h += `<div id="restBox"></div>`;
   a.exercises.forEach((x, xi) => {
     const ex = exById(x.exId), last = lastSession(x.exId);
-    h += `<div class="exc"><div class="hd"><div><div class="nm">${esc(ex.name)}</div><div class="tiny muted">${ex.muscle}${x.target?.tw?.length ? ' · hedef ' + x.target.sets + '×' + x.target.reps + ' (' + x.target.tw.join('-') + ')' : ''}</div>${last ? `<div class="tiny" style="color:var(--blue)">Geçen sefer: ${setsStr(last.sets)}</div>` : ''}</div><button class="iconbtn" data-act="wRmEx" data-x="${xi}">✕</button></div>
-    <div class="sethd"><span>Set</span><span>kg</span><span>Tekrar</span><span>✓</span></div>
-    ${x.sets.map((s, si) => `<div class="setrow ${s.done ? 'done' : ''}"><span class="no">${si + 1}</span><input type="number" inputmode="decimal" step="0.5" value="${s.w}" data-f="w" data-x="${xi}" data-s="${si}"><input type="number" inputmode="numeric" value="${s.r}" data-f="r" data-x="${xi}" data-s="${si}"><button class="ck" data-act="wDone" data-x="${xi}" data-s="${si}">✓</button></div>`).join('')}
+    h += `<div class="exc"><div class="hd"><div><div class="nm">${esc(ex.name)}</div><div class="tiny muted">${ex.muscle}${x.target?.tw?.length ? ' · hedef ' + x.target.sets + '×' + x.target.reps + ' (' + x.target.tw.join('-') + ')' : ''}</div>${last ? `<div class="tiny" style="color:var(--blue)">Geçen sefer: ${setsStr(last.sets)}</div>` : ''}</div><button class="iconbtn" data-act="wRmEx" data-x="${xi}">${ic('x', 'sm')}</button></div>
+    <div class="sethd"><span>Set</span><span>kg</span><span>Tekrar</span><span></span></div>
+    ${x.sets.map((s, si) => `<div class="setrow ${s.done ? 'done' : ''}"><span class="no">${si + 1}</span><input type="number" inputmode="decimal" step="0.5" value="${s.w}" data-f="w" data-x="${xi}" data-s="${si}"><input type="number" inputmode="numeric" value="${s.r}" data-f="r" data-x="${xi}" data-s="${si}"><button class="ck" data-act="wDone" data-x="${xi}" data-s="${si}">${ic('check')}</button></div>`).join('')}
     <div class="row" style="margin-top:4px"><button class="btn sm" data-act="wAddSet" data-x="${xi}">+ Set</button><button class="btn sm" data-act="wRmSet" data-x="${xi}">− Set</button></div></div>`;
   });
   h += `<button class="btn block" style="margin-bottom:12px" data-act="wAddEx">+ Hareket ekle</button>`;
-  h += `<div class="exc"><div class="nm" style="margin-bottom:8px">🏃 Kardiyo</div>${(a.cardio || []).map((c, ci) => `<div class="row" style="margin-bottom:6px"><div style="flex:2"><b class="small">${esc(exById(c.exId).name)}</b><div class="tiny muted">≈ ${fmt(exById(c.exId).met * (+S.profile.weight || 75) * (+c.min || 0) / 60)} kcal</div></div><input type="number" value="${c.min}" data-f="cmin" data-c="${ci}" style="max-width:80px;text-align:center"><span class="small muted" style="flex:none">dk</span><button class="iconbtn" data-act="wRmCardio" data-c="${ci}">✕</button></div>`).join('')}
+  h += `<div class="exc"><div class="nm" style="margin-bottom:8px">${ic('heart', 'sm')} Kardiyo</div>${(a.cardio || []).map((c, ci) => `<div class="row" style="margin-bottom:6px"><div style="flex:2"><b class="small">${esc(exById(c.exId).name)}</b><div class="tiny muted">≈ ${fmt(exById(c.exId).met * (+S.profile.weight || 75) * (+c.min || 0) / 60)} kcal</div></div><input type="number" value="${c.min}" data-f="cmin" data-c="${ci}" style="max-width:80px;text-align:center"><span class="small muted" style="flex:none">dk</span><button class="iconbtn" data-act="wRmCardio" data-c="${ci}">${ic('x', 'sm')}</button></div>`).join('')}
   <button class="btn sm" data-act="wAddCardio">+ Kardiyo ekle</button></div>`;
-  h += `<button class="btn pri block" data-act="finishW">🏁 Antrenmanı bitir</button><button class="btn ghost block danger" style="margin-top:8px;border:0" data-act="cancelW">Antrenmanı iptal et</button>`;
+  h += `<button class="btn pri block" data-act="finishW">${ic('check', 'sm')} Antrenmanı bitir</button><button class="btn ghost block danger" style="margin-top:8px;border:0" data-act="cancelW">Antrenmanı iptal et</button>`;
   const scroll = $('#sheet').classList.contains('hidden') ? 0 : $('#sheetBody').scrollTop;
   openSheet(h, true); $('#sheetBody').scrollTop = scroll; drawRest();
 }
-function drawRest() { const b = $('#restBox'); if (!b) return; if (!UI.rest || UI.rest < Date.now()) { b.innerHTML = ''; return; } b.innerHTML = `<div class="rest" data-act="skipRest"><span>⏱ Dinlenme</span><span id="restT">${clockStr(UI.rest - Date.now()).slice(3)}</span><span class="small">atla ›</span></div>`; }
+function drawRest() { const b = $('#restBox'); if (!b) return; if (!UI.rest || UI.rest < Date.now()) { b.innerHTML = ''; return; } b.innerHTML = `<div class="rest" data-act="skipRest"><span>${ic('timer', 'sm')} Dinlenme</span><span id="restT">${clockStr(UI.rest - Date.now()).slice(3)}</span><span class="small">atla ›</span></div>`; }
 function finishSheet() {
   const a = S.active, filled = wSets(a), mins = Math.max(1, Math.round((Date.now() - a.start) / 60000));
   if (!filled && !(a.cardio || []).length) return toast('Önce en az bir set veya kardiyo gir');
@@ -656,15 +747,15 @@ function saveWorkout() {
 }
 function workoutSummary(w, prs) {
   const prevSame = sortedW().filter(x => x.id !== w.id && (w.templateId ? x.templateId === w.templateId : x.name === w.name) && x.date <= w.date).slice(-1)[0];
-  let h = `<h2>🎉 Antrenman tamamlandı</h2><div class="small muted" style="margin-bottom:12px">${esc(w.name)} · ${prettyDate(w.date)}</div>
+  let h = `<div style="text-align:center;margin:6px 0 14px"><div style="font-size:52px;animation:pop .7s var(--spring)">🎉</div><h2>Antrenman tamamlandı</h2></div><div class="small muted" style="margin-bottom:12px">${esc(w.name)} · ${prettyDate(w.date)}</div>
   <div class="grid4" style="margin-bottom:12px"><div class="stat"><div class="v">${fmt(wVol(w) / 1000, 1)}t</div><div class="l">Hacim ${prevSame ? deltaHtml(wVol(w), wVol(prevSame)) : ''}</div></div><div class="stat"><div class="v">${wSets(w)}</div><div class="l">Set</div></div><div class="stat"><div class="v">${w.duration}</div><div class="l">Dakika</div></div><div class="stat"><div class="v">${fmt(wKcal(w))}</div><div class="l">kcal</div></div></div>`;
   prs.forEach(p => h += `<div class="pr">🏆 <b>Yeni rekor!</b> ${esc(exById(p.exId).name)}: tahmini 1RM ${fmt(p.cur, 1)} kg (önceki ${fmt(p.pb, 1)})</div>`);
   w.exercises.forEach(x => {
     const hist = exHistory(x.exId).slice(-8); const labels = hist.map(z => { const d = parseKey(z.date); return `${d.getDate()}/${d.getMonth() + 1}`; });
     const prev = hist.length > 1 ? hist[hist.length - 2] : null, cur = hist[hist.length - 1];
-    h += `<div class="card tight"><div class="row between"><b>${esc(exById(x.exId).name)}</b><span class="small">${prev ? deltaHtml(cur.vol, prev.vol) : '<span class="badge g">ilk kayıt</span>'}</span></div><div class="small muted" style="margin:4px 0">${setsStr(x.sets)}</div>${hist.length > 1 ? barChart(hist.map(z => z.vol), labels, { h: 110, color: (v, i) => i === hist.length - 1 ? 'var(--lime)' : '#3a4250', fmtv: v => fmt(v / 1000, 1) + 'k' }) : ''}</div>`;
+    h += `<div class="card tight"><div class="row between"><b>${esc(exById(x.exId).name)}</b><span class="small">${prev ? deltaHtml(cur.vol, prev.vol) : '<span class="badge g">ilk kayıt</span>'}</span></div><div class="small muted" style="margin:4px 0">${setsStr(x.sets)}</div>${hist.length > 1 ? barChart(hist.map(z => z.vol), labels, { h: 110, color: (v, i) => i === hist.length - 1 ? 'var(--lime)' : 'var(--muted2)', fmtv: v => fmt(v / 1000, 1) + 'k' }) : ''}</div>`;
   });
-  if (w.cardio.length) h += `<div class="card tight"><b>🏃 Kardiyo</b>${w.cardio.map(c => `<div class="small">${esc(exById(c.exId).name)} · ${c.min} dk · ≈${fmt(exById(c.exId).met * (+S.profile.weight || 75) * c.min / 60)} kcal</div>`).join('')}</div>`;
+  if (w.cardio.length) h += `<div class="card tight"><b>${ic('heart', 'sm')} Kardiyo</b>${w.cardio.map(c => `<div class="small">${esc(exById(c.exId).name)} · ${c.min} dk · ≈${fmt(exById(c.exId).met * (+S.profile.weight || 75) * c.min / 60)} kcal</div>`).join('')}</div>`;
   h += `<button class="btn pri block" data-act="closeSheet">Tamam</button>`;
   openSheet(h);
 }
@@ -707,45 +798,101 @@ function volumeWarnings() {
 }
 function renderProfile() {
   const p = S.profile, T = targets(), m = UI.report, unit = m === 'week' ? 'Hafta' : 'Ay';
-  let h = `<div class="card"><div class="row" style="gap:14px"><div class="avatar">${esc((p.name || 'G')[0].toUpperCase())}</div><div style="flex:1"><h2 style="margin:0">${esc(p.name || 'Sporcu')}</h2><div class="small muted">${p.age} yaş · ${p.height} cm · ${p.weight} kg · ${{ cut: 'Yağ yakımı', maintain: 'Koruma', bulk: 'Kas kazanımı' }[p.goal]}</div></div><button class="btn sm" data-act="editProfile" style="flex:none">Düzenle</button></div>
+  let h = `<div class="card"><div class="row" style="gap:14px"><div class="avatar">${esc((p.name || 'S')[0].toLocaleUpperCase('tr'))}</div><div style="flex:1"><h2 style="margin:0">${esc(p.name || 'Sporcu')}</h2><div class="small muted">${p.age} yaş · ${p.height} cm · ${p.weight} kg · ${{ cut: 'Yağ yakımı', maintain: 'Koruma', bulk: 'Kas kazanımı' }[p.goal]}</div></div><button class="iconbtn" data-act="editProfile" aria-label="Profili düzenle">${ic('pencil', 'sm')}</button></div>
   <div class="grid4" style="margin-top:14px"><div class="stat"><div class="v">${fmt(T.kcal)}</div><div class="l">Hedef kcal</div></div><div class="stat"><div class="v">${T.protein}g</div><div class="l">Protein</div></div><div class="stat"><div class="v">${T.carbs}g</div><div class="l">Karb</div></div><div class="stat"><div class="v">${T.fat}g</div><div class="l">Yağ</div></div></div>
   <div class="tiny muted" style="margin-top:8px">BMR ${fmt(T.bmr)} · Günlük harcama (TDEE) ${fmt(T.tdee)} kcal</div></div>`;
 
-  h += `<div class="seg"><button class="${m === 'week' ? 'on' : ''}" data-act="report" data-v="week">Haftalık rapor</button><button class="${m === 'month' ? 'on' : ''}" data-act="report" data-v="month">Aylık rapor</button></div>`;
+
   const cur = periodStats(periodRange(m, 0)), prev = periodStats(prevSamePoint(m));
   const N = m === 'week' ? 8 : 6, hist = Array.from({ length: N }, (_, i) => { const r = periodRange(m, i - N + 1); return { r, s: periodStats(r) }; });
 
   h += weightCard();
+  h += `<div class="sec"><h3>Raporlar</h3></div><div class="seg"><button class="${m === 'week' ? 'on' : ''}" data-act="report" data-v="week">Haftalık</button><button class="${m === 'month' ? 'on' : ''}" data-act="report" data-v="month">Aylık</button></div>`;
   const warns = volumeWarnings();
-  h += `<div class="card"><h3>⚠️ Antrenman hacmi kontrolü</h3>${warns.length ? warns.map(w => `<div class="warn">${w}</div>`).join('') : `<div class="okbox">✅ Hacim düşüşü yok. İlerleme yolunda!</div>`}</div>`;
+  h += `<div class="card"><h3>Antrenman hacmi kontrolü</h3>${warns.length ? warns.map(w => `<div class="warn">${ic('alert', 'sm')} ${w}</div>`).join('') : `<div class="okbox">${ic('check')} Hacim düşüşü yok. İlerleme yolunda!</div>`}</div>`;
 
-  h += `<div class="card"><div class="card-h"><h3>🏋️ Antrenman</h3><span class="small muted">Bu ${unit.toLowerCase()} · geçen ${unit.toLowerCase()}nın aynı dönemine göre</span></div>
+  h += `<div class="card"><h3 style="margin-bottom:4px">Antrenman</h3><div class="small muted" style="margin-bottom:12px">Bu ${unit.toLowerCase()} · oklar geçen ${unit.toLowerCase()}nın aynı dönemine göre</div>
   <div class="grid4"><div class="stat"><div class="v">${cur.n}</div><div class="l">Seans ${deltaHtml(cur.n, prev.n)}</div></div><div class="stat"><div class="v">${fmt(cur.vol / 1000, 1)}t</div><div class="l">Hacim ${deltaHtml(cur.vol, prev.vol)}</div></div><div class="stat"><div class="v">${cur.sets}</div><div class="l">Set</div></div><div class="stat"><div class="v">${fmt(cur.burn)}</div><div class="l">kcal yakım</div></div></div>
-  <div class="small muted" style="margin:14px 0 4px">${unit}lık toplam hacim (ton)</div>${barChart(hist.map(x => Math.round(x.s.vol / 100) / 10), hist.map(x => x.r.label), { color: (v, i) => i === N - 1 ? 'var(--lime)' : i > 0 && v < hist[i - 1].s.vol / 1000 * .9 ? 'var(--red)' : '#55606f', fmtv: v => fmt(v, 1) })}
+  <div class="small muted" style="margin:14px 0 4px">${unit}lık toplam hacim (ton)</div>${barChart(hist.map(x => Math.round(x.s.vol / 100) / 10), hist.map(x => x.r.label), { color: (v, i) => i === N - 1 ? 'var(--lime)' : i > 0 && v < hist[i - 1].s.vol / 1000 * .9 ? 'var(--red)' : 'var(--muted2)', fmtv: v => fmt(v, 1) })}
   <div class="small muted" style="margin:10px 0 4px">${unit}lık yakılan kalori (antrenman + kardiyo)</div>${barChart(hist.map(x => x.s.burn), hist.map(x => x.r.label), { color: 'var(--orange)', h: 120 })}</div>`;
 
   const nd = m === 'week' ? 7 : 30, days = Array.from({ length: nd }, (_, i) => dkey(addDays(new Date(), i - nd + 1)));
   { const ld = days.filter(k => (S.foods[k] || []).length), tt = ld.map(dayTotals); cur.foodDays = ld.length; cur.kcal = tt.length ? tt.reduce((a, t) => a + t.kcal, 0) / tt.length : null; cur.prot = tt.length ? tt.reduce((a, t) => a + t.p, 0) / tt.length : null; }
-  h += `<div class="card"><div class="card-h"><h3>🥗 Beslenme</h3><span class="small muted">son ${nd} gün</span></div>
+  h += `<div class="card"><div class="card-h"><h3>Beslenme</h3><span class="small muted">son ${nd} gün</span></div>
   <div class="grid3"><div class="stat"><div class="v">${cur.kcal != null ? fmt(cur.kcal) : '—'}</div><div class="l">Ort. kcal/gün</div></div><div class="stat"><div class="v">${cur.prot != null ? fmt(cur.prot) + 'g' : '—'}</div><div class="l">Ort. protein</div></div><div class="stat"><div class="v">${cur.foodDays}</div><div class="l">Kayıtlı gün</div></div></div>
   <div style="margin-top:12px">${barChart(days.map(k => Math.round(dayTotals(k).kcal)), days.map((k, i) => nd === 7 ? DN[wdx(parseKey(k))] : (i % 5 === 0 ? parseKey(k).getDate() : '')), { target: T.kcal, values: nd === 7, color: v => v > T.kcal * 1.1 ? 'var(--red)' : v < T.kcal * .8 ? 'var(--blue)' : 'var(--green)', h: 140 })}</div></div>`;
 
   const fd = fastByDay();
   { const fs = days.map(k => fd[k]).filter(x => x && x.hours != null && !x.ongoing).map(x => x.hours); cur.fastN = fs.length; cur.fastHit = fs.filter(x => x >= fastGoalH() - .25).length; cur.fastAvg = fs.length ? fs.reduce((a, b) => a + b, 0) / fs.length : null; }
-  h += `<div class="card"><div class="card-h"><h3>⏳ Aralıklı oruç</h3><span class="small muted">son ${nd} gün</span></div>
+  h += `<div class="card"><div class="card-h"><h3>Aralıklı oruç</h3><span class="small muted">son ${nd} gün</span></div>
   <div class="grid3"><div class="stat"><div class="v">${cur.fastAvg != null ? fmt(cur.fastAvg, 1) + 's' : '—'}</div><div class="l">Ortalama</div></div><div class="stat"><div class="v">${cur.fastHit}/${cur.fastN}</div><div class="l">Hedefe ulaşan</div></div><div class="stat"><div class="v">${fmt(fastGoalH(), 1)}s</div><div class="l">Hedef</div></div></div>
-  <div style="margin-top:12px">${barChart(days.map(k => fd[k]?.hours != null && !fd[k].ongoing ? Math.round(fd[k].hours * 10) / 10 : 0), days.map((k, i) => nd === 7 ? DN[wdx(parseKey(k))] : (i % 5 === 0 ? parseKey(k).getDate() : '')), { target: fastGoalH(), values: nd === 7, fmtv: v => fmt(v, 0) + 'H', color: v => v >= fastGoalH() - .25 ? 'var(--orange)' : '#7a4a2a', h: 140 })}</div></div>`;
+  <div style="margin-top:12px">${barChart(days.map(k => fd[k]?.hours != null && !fd[k].ongoing ? Math.round(fd[k].hours * 10) / 10 : 0), days.map((k, i) => nd === 7 ? DN[wdx(parseKey(k))] : (i % 5 === 0 ? parseKey(k).getDate() : '')), { target: fastGoalH(), values: nd === 7, fmtv: v => fmt(v, 0) + 'H', color: v => v >= fastGoalH() - .25 ? 'var(--orange)' : 'color-mix(in srgb,var(--orange) 35%,var(--card2))', h: 140 })}</div></div>`;
 
-  h += `<div class="card"><h3>⚙️ Ayarlar ve veri</h3>
-  <div class="item tap" data-act="aiSettings"><div class="grow"><div class="name">✨ AI fotoğraf analizi</div><div class="small muted">${aiKey() ? (p.aiProvider === 'claude' ? 'Claude · ' + esc(p.aiModel) : 'Gemini (ücretsiz) · ' + (p.geminiModel === 'auto' ? 'otomatik model' : esc(p.geminiModel))) : 'API anahtarı girilmedi'}</div></div><span>›</span></div>
-  <div class="item tap" data-act="askNotify"><div class="grow"><div class="name">🔔 Bildirimler</div><div class="small muted">${S.fasting.notify && 'Notification' in window && Notification.permission === 'granted' ? 'Açık' : 'Kapalı'}</div></div><span>›</span></div>
-  <div class="item tap" data-act="seedDemo"><div class="grow"><div class="name">🧪 Demo veri yükle</div><div class="small muted">Test için son 6 haftalık örnek kayıt ekler</div></div><span>›</span></div>
-  <div class="item tap" data-act="exportData"><div class="grow"><div class="name">⬇️ Verileri dışa aktar</div><div class="small muted">JSON yedeği indir</div></div><span>›</span></div>
-  <div class="item tap" data-act="importData"><div class="grow"><div class="name">⬆️ Yedekten yükle</div></div><span>›</span></div>
-  <div class="item tap" data-act="resetData"><div class="grow"><div class="name" style="color:var(--red)">🗑️ Tüm verileri sil</div></div><span>›</span></div>
-  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. ${APP_V}</div></div>`;
+  h += `<div class="card" style="margin-top:20px">${settingsRows()}</div>`;
   return h;
 }
+function settingsRows() {
+  const p = S.profile, row = (act, icon, t, s, col = '') => `<div class="listrow" data-act="${act}"><span class="li" style="${col}">${ic(icon, 'sm')}</span><div class="grow"><b>${t}</b>${s ? `<div class="small muted">${s}</div>` : ''}</div>${ic('chevR', 'sm')}</div>`;
+  const th = { auto: 'Sistem', light: 'Açık', dark: 'Koyu' }[p.theme || 'auto'];
+  return row('themeCycle', document.documentElement.dataset.theme === 'dark' ? 'moon' : 'sun', 'Görünüm', th + ' tema · değiştirmek için dokun')
+    + row('aiSettings', 'sparkles', 'AI fotoğraf analizi', aiKey() ? (p.aiProvider === 'claude' ? 'Claude · ' + esc(p.aiModel) : 'Gemini (ücretsiz) · ' + (p.geminiModel === 'auto' ? 'otomatik model' : esc(p.geminiModel))) : 'Anahtar girilmedi')
+    + row('askNotify', 'bell', 'Bildirimler', S.fasting.notify && 'Notification' in window && Notification.permission === 'granted' ? 'Açık' : 'Kapalı')
+    + row('fastSettings', 'timer', 'Oruç programı', `${S.fasting.start}–${S.fasting.end}`)
+    + row('seedDemo', 'sparkles', 'Demo veri yükle', 'Son 6 haftalık örnek kayıt ekler')
+    + row('obRestart', 'refresh', 'Kurulumu yeniden yap', 'Hedeflerini baştan hesapla')
+    + row('exportData', 'download', 'Verileri dışa aktar', 'JSON yedeği indir')
+    + row('importData', 'upload', 'Yedekten yükle', '')
+    + row('resetData', 'trash', '<span style="color:var(--red)">Tüm verileri sil</span>', '', 'color:var(--red)')
+    + `<div class="tiny muted" style="margin-top:10px;text-align:center">Veriler bu cihazın tarayıcısında saklanır · ${APP_V}</div>`;
+}
+function openSettings() { openSheet(`<h3>Ayarlar</h3>${settingsRows()}`); }
+
+/* ---------- ilk kurulum ---------- */
+function onboarding(step) {
+  UI.ob = UI.ob || { d: { name: S.profile.name, sex: S.profile.sex, age: S.profile.age, height: S.profile.height, weight: S.profile.weight, goal: S.profile.goal, activity: S.profile.activity, fast: '18:6' } };
+  UI.ob.step = step; const d = UI.ob.d, N = 5;
+  const steps = `<div class="steps">${Array.from({ length: N }, (_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>`;
+  const back = step ? `<button class="btn ghost" data-act="obGo" data-s="${step - 1}">Geri</button>` : '';
+  const opt = (field, val, e, t, s) => `<button class="opt ${String(d[field]) === String(val) ? 'on' : ''}" data-act="obPick" data-f="${field}" data-v="${val}"><span class="oe">${e}</span><span><b>${t}</b><span class="small">${s}</span></span></button>`;
+  let h = '';
+  if (step === 0) h = `<div class="ob"><div class="hero">${LOGO}</div><h1>fitgoko'ya hoş geldin</h1><p class="lead">Beslenmeni, orucunu ve antrenmanını tek yerde takip et. Kurulum 1 dakika sürer.</p>
+    ${[['camera', 'var(--green)', 'Fotoğrafla kalori', 'Tabağını çek, AI kalorisini ve makrolarını hesaplasın.'], ['timer', 'var(--orange)', 'Aralıklı oruç', 'Canlı sayaç, yağ yakımı evreleri ve hatırlatıcılar.'], ['dumbbell', 'var(--violet)', 'Progressive overload', 'Setlerini kaydet, ilerlemeni ve hacim düşüşlerini gör.']].map(([i, c, t, s]) => `<div class="feat"><span class="fi" style="background:color-mix(in srgb,${c} 14%,transparent);color:${c}">${ic(i)}</span><div><b>${t}</b><span class="small muted">${s}</span></div></div>`).join('')}
+    <div class="foot"><button class="btn pri block" data-act="obGo" data-s="1">Başlayalım</button><button class="btn ghost block" data-act="obDemo">Önce demo verilerle göz at</button></div></div>`;
+  if (step === 1) h = `<div class="ob">${steps}<h1>Seni tanıyalım</h1><p class="lead">Günlük kalori ve makro hedeflerini bunlarla hesaplıyoruz.</p>
+    <label>Adın</label><input id="ob_name" value="${esc(d.name)}" placeholder="Örn. Gökhan" autocomplete="given-name">
+    <label>Cinsiyet</label><div class="seg" style="margin:0"><button class="${d.sex === 'm' ? 'on' : ''}" data-act="obPick" data-f="sex" data-v="m">Erkek</button><button class="${d.sex === 'f' ? 'on' : ''}" data-act="obPick" data-f="sex" data-v="f">Kadın</button></div>
+    <div class="grid3"><div><label>Yaş</label><input id="ob_age" type="number" inputmode="numeric" value="${d.age}"></div><div><label>Boy (cm)</label><input id="ob_height" type="number" inputmode="numeric" value="${d.height}"></div><div><label>Kilo (kg)</label><input id="ob_weight" type="number" inputmode="decimal" step="0.1" value="${d.weight}"></div></div>
+    <div class="foot"><button class="btn pri block" data-act="obGo" data-s="2">Devam</button>${back}</div></div>`;
+  if (step === 2) h = `<div class="ob">${steps}<h1>Hedefin ne?</h1><p class="lead">Kalori hedefin buna göre ayarlanır, sonra değiştirebilirsin.</p>
+    ${opt('goal', 'cut', '🔥', 'Yağ yakmak', 'Günlük ~450 kcal açık')}${opt('goal', 'maintain', '⚖️', 'Formu korumak', 'Harcadığın kadar ye')}${opt('goal', 'bulk', '💪', 'Kas kazanmak', 'Günlük ~300 kcal fazla')}
+    <label>Ne kadar hareketlisin?</label><select id="ob_activity">${[[1.2, 'Hareketsiz (masa başı)'], [1.375, 'Az aktif (haftada 1–3 gün spor)'], [1.55, 'Orta (haftada 3–5 gün)'], [1.725, 'Çok aktif (haftada 6–7 gün)'], [1.9, 'Çok yoğun (fiziksel iş + spor)']].map(([v, n]) => `<option value="${v}" ${+d.activity === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <div class="foot"><button class="btn pri block" data-act="obGo" data-s="3">Devam</button>${back}</div></div>`;
+  if (step === 3) h = `<div class="ob">${steps}<h1>Oruç planın</h1><p class="lead">Yeme pencereni seç. Sayaç ve hatırlatıcılar buna göre çalışır.</p>
+    ${opt('fast', '16:8', '🌤️', '16:8 · 12:00–20:00', 'Başlangıç için ideal')}${opt('fast', '18:6', '🔥', '18:6 · 12:00–18:00', 'Daha uzun yağ yakımı')}${opt('fast', '20:4', '⚡', '20:4 · 14:00–18:00', 'İleri seviye')}${opt('fast', 'none', '🍽️', 'Oruç tutmuyorum', 'Sadece kalori ve antrenman takibi')}
+    <div class="foot"><button class="btn pri block" data-act="obGo" data-s="4">Devam</button>${back}</div></div>`;
+  if (step === 4) {
+    obApply(false); const T = targets();
+    h = `<div class="ob">${steps}<h1>Planın hazır${d.name ? ', ' + esc(d.name) : ''}!</h1><p class="lead">Bunlar başlangıç hedeflerin. Profil sekmesinden istediğin zaman değiştirebilirsin.</p>
+    <div class="card" style="text-align:center"><div class="small muted" style="font-weight:700">Günlük kalori hedefin</div><div class="huge" style="margin:8px 0;color:var(--green)">${fmt(T.kcal)}</div><div class="small muted">kcal · günlük harcaman ~${fmt(T.tdee)} kcal</div>
+    <div class="grid3" style="margin-top:16px"><div class="stat"><div class="v" style="color:var(--blue)">${T.protein}g</div><div class="l">Protein</div></div><div class="stat"><div class="v" style="color:var(--amber)">${T.carbs}g</div><div class="l">Karbonhidrat</div></div><div class="stat"><div class="v" style="color:var(--pink)">${T.fat}g</div><div class="l">Yağ</div></div></div></div>
+    <div class="card tight row"><span class="iconbtn" style="flex:none;background:color-mix(in srgb,var(--orange) 14%,transparent);color:var(--orange)">${ic('timer')}</span><div><b>${d.fast === 'none' ? 'Oruç takibi kapalı' : d.fast + ' aralıklı oruç'}</b><div class="small muted">Yeme penceresi ${S.fasting.start}–${S.fasting.end}</div></div></div>
+    <div class="foot"><button class="btn pri block" data-act="obFinish">Hadi başlayalım</button>${back}</div></div>`;
+  }
+  openSheet(h, true);
+}
+function obRead() {
+  const d = UI.ob.d;
+  ['name', 'age', 'height', 'weight', 'activity'].forEach(f => { const el = $('#ob_' + f); if (el) d[f] = f === 'name' ? el.value.trim() : +el.value || d[f]; });
+}
+function obApply(done) {
+  const d = UI.ob.d, p = S.profile;
+  Object.assign(p, { name: d.name, sex: d.sex, age: d.age, height: d.height, weight: d.weight, goal: d.goal, activity: d.activity, kcalTarget: '' });
+  const plan = { '16:8': ['12:00', '20:00', ['12:00', '16:00', '19:30']], '18:6': ['12:00', '18:00', ['12:00', '15:00', '17:45']], '20:4': ['14:00', '18:00', ['14:00', '17:30']], none: ['08:00', '22:00', []] }[d.fast];
+  if (plan) { S.fasting.start = plan[0]; S.fasting.end = plan[1]; S.fasting.mealTimes = plan[2]; }
+  if (done) { p.onboarded = true; S.weights[dkey()] = +d.weight; }
+  save();
+}
+
 function editProfile() {
   const p = S.profile;
   openSheet(`<h3>Profil</h3><label>Ad</label><input id="p_name" value="${esc(p.name)}">
@@ -812,14 +959,14 @@ async function barcodeFound(code) {
 const weightList = () => Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
 function weightCard() {
   const L = weightList(), last = L[L.length - 1], first = L[0], wk = L.filter(([k]) => k >= dkey(addDays(new Date(), -7)));
-  let h = `<div class="card"><div class="card-h"><h3>⚖️ Kilo takibi</h3><button class="btn sm pri" data-act="weightAdd">+ Kilo gir</button></div>`;
+  let h = `<div class="card"><div class="card-h"><h3>Kilo takibi</h3><button class="btn sm pri" data-act="weightAdd">${ic('plus', 'sm')} Kilo gir</button></div>`;
   if (!L.length) return h + `<div class="small muted">Henüz kilo kaydı yok. Haftada birkaç kez, sabah aç karnına tartılman en doğru sonucu verir.</div></div>`;
   const diff = last[1] - first[1], wdiff = wk.length > 1 ? wk[wk.length - 1][1] - wk[0][1] : null;
   h += `<div class="grid3"><div class="stat"><div class="v">${fmt(last[1], 1)}</div><div class="l">Güncel (kg)</div></div><div class="stat"><div class="v" style="color:${diff <= 0 ? 'var(--green)' : 'var(--orange)'}">${diff > 0 ? '+' : ''}${fmt(diff, 1)}</div><div class="l">Toplam değişim</div></div><div class="stat"><div class="v">${wdiff == null ? '—' : (wdiff > 0 ? '+' : '') + fmt(wdiff, 1)}</div><div class="l">Son 7 gün</div></div></div>`;
   const R = L.slice(-30);
   if (R.length > 1) h += `<div style="margin-top:12px">${lineChart([{ name: 'Kilo', color: 'var(--lime)', values: R.map(x => x[1]) }], R.map(([k]) => { const d = parseKey(k); return `${d.getDate()}/${d.getMonth() + 1}`; }))}</div>`;
   h += `<div class="tiny muted" style="margin-top:6px">Son girilen kilo profilindeki kiloyu ve kalori hedefini otomatik günceller.</div>`;
-  return h + `<div style="margin-top:8px">${L.slice(-5).reverse().map(([k, v]) => `<div class="item"><div class="grow">${prettyDate(k)}</div><div class="k">${fmt(v, 1)} kg</div><button class="iconbtn" data-act="weightDel" data-k="${k}">✕</button></div>`).join('')}</div></div>`;
+  return h + `<div style="margin-top:8px">${L.slice(-3).reverse().map(([k, v]) => `<div class="item"><div class="grow">${prettyDate(k)}</div><div class="k">${fmt(v, 1)} kg</div><button class="iconbtn" data-act="weightDel" data-k="${k}">${ic('x', 'sm')}</button></div>`).join('')}</div></div>`;
 }
 
 /* ---------- demo veri ---------- */
@@ -852,11 +999,18 @@ function seedDemo() {
     }
   }
   const lw = weightList().slice(-1)[0]; if (lw) S.profile.weight = lw[1];
-  save(); render(); toast('Demo veriler eklendi ✓');
+  save(); closeSheet(); UI.animate = true; render(); toast('Demo veriler eklendi ✓');
 }
 
 /* ================= OLAYLAR ================= */
 const A = {
+  goToday: () => { UI.date = dkey(); const d = new Date(); UI.calMonth = dkey(new Date(d.getFullYear(), d.getMonth(), 1)); render(); },
+  openSettings, themeCycle: () => { const o = ['auto', 'light', 'dark'], c = S.profile.theme || 'auto'; S.profile.theme = o[(o.indexOf(c) + 1) % 3]; save(); applyTheme(); const inSheet = !$('#sheet').classList.contains('hidden'); render(); if (inSheet) openSettings(); toast({ auto: 'Tema: sistem', light: 'Tema: açık', dark: 'Tema: koyu' }[S.profile.theme]); },
+  obGo: el => { obRead(); const s = +el.dataset.s; if (s === 2 && !(UI.ob.d.weight > 25 && UI.ob.d.height > 100 && UI.ob.d.age > 9)) return toast('Yaş, boy ve kiloyu kontrol et'); onboarding(s); },
+  obPick: el => { obRead(); UI.ob.d[el.dataset.f] = el.dataset.v; onboarding(UI.ob.step); },
+  obFinish: () => { obApply(true); UI.ob = null; closeSheet(); UI.tab = 'food'; UI.animate = true; render(); toast('Hoş geldin! Hedeflerin hazır'); },
+  obDemo: () => { S.profile.onboarded = true; save(); closeSheet(); seedDemo.ok = true; seedDemo(); seedDemo.ok = false; UI.animate = true; render(); },
+  obRestart: () => { UI.ob = null; onboarding(0); },
   tab: el => { UI.tab = el.dataset.tab; render(); scrollTo(0, 0); },
   closeSheet: () => { stopBarcode(); UI.afterKey = false; closeSheet(); render(); }, closeSheet2,
   dayShift: el => { UI.date = dkey(addDays(parseKey(UI.date), +el.dataset.d)); const d = parseKey(UI.date); UI.calMonth = dkey(new Date(d.getFullYear(), d.getMonth(), 1)); render(); },
@@ -893,7 +1047,7 @@ const A = {
   delEat: el => { S.eats = S.eats.filter(t => t !== +el.dataset.t); save(); closeSheet(); render(); },
   fastDay: el => fastDaySheet(el.dataset.k),
   fastSettings, fastPreset: el => { $('#fs').value = el.dataset.a; $('#fe').value = el.dataset.b; },
-  addMt: () => { $('#mts').insertAdjacentHTML('beforeend', `<div class="row" style="margin-bottom:6px"><input type="time" class="mt" value="13:00"><button class="iconbtn" data-act="rmMt">✕</button></div>`); },
+  addMt: () => { $('#mts').insertAdjacentHTML('beforeend', `<div class="row" style="margin-bottom:6px"><input type="time" class="mt" value="13:00"><button class="iconbtn" data-act="rmMt">${ic('x', 'sm')}</button></div>`); },
   rmMt: el => el.parentElement.remove(),
   saveFast: () => { S.fasting.start = $('#fs').value || '12:00'; S.fasting.end = $('#fe').value || '18:00'; S.fasting.mealTimes = $$('.mt').map(i => i.value).filter(Boolean).sort(); save(); closeSheet(); render(); toast('Program güncellendi'); },
   askNotify: async () => {

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#f3f4f7">
+<script>try{var t=(JSON.parse(localStorage.getItem("fitgoko.v1")||"{}").profile||{}).theme||"auto";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>fitgoko</title>
@@ -11,20 +12,17 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><svg viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6ff45"/><stop offset="1" stop-color="#3ddc84"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#14181d"/><path d="M46.5 21.5A17 17 0 1 0 49 34H34" fill="none" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="15.5" r="4.2" fill="#ff8a3d"/></svg><span>fit<b>goko</b></span></div>
-  <div id="topRight"></div>
-</header>
+<header class="top"><div class="ptitle" id="ptitle"></div><div id="topRight"></div></header>
 <main id="view"></main>
 <nav class="tabs" id="tabs">
-  <button data-act="tab" data-tab="food"><span class="ic">🥗</span>Kalori</button>
-  <button data-act="tab" data-tab="fast"><span class="ic">⏳</span>Oruç</button>
-  <button data-act="tab" data-tab="gym"><span class="ic">🏋️</span>Antrenman</button>
-  <button data-act="tab" data-tab="profile"><span class="ic">👤</span>Profil</button>
+  <button data-act="tab" data-tab="food"><svg class="ic" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Kalori</button>
+  <button data-act="tab" data-tab="fast"><svg class="ic" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>Oruç</button>
+  <button data-act="tab" data-tab="gym"><svg class="ic" viewBox="0 0 24 24"><path d="M6.5 12h11"/><rect x="4.5" y="6.5" width="2" height="11" rx="1"/><rect x="17.5" y="6.5" width="2" height="11" rx="1"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/></svg>Antrenman</button>
+  <button data-act="tab" data-tab="profile"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>Profil</button>
 </nav>
 <div id="sheet" class="sheet hidden"><div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-body" id="sheetBody"></div></div>
 <div id="sheet2" class="sheet hidden"><div class="sheet-bg" data-act="closeSheet2"></div><div class="sheet-body" id="sheet2Body"></div></div>
