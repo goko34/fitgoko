@@ -25,7 +25,7 @@ const prettyDate = k => { const d = parseKey(k); const t = dkey(); if (k === t) 
 /* ================= durum ================= */
 const KEY = 'fitgoko.v1';
 const defaults = () => ({
-  profile: { name: '', sex: 'm', age: 28, height: 178, weight: 80, activity: 1.55, goal: 'maintain', kcalTarget: '', proteinPerKg: 2, apiKey: '', aiModel: 'claude-sonnet-5-5', aiProvider: 'gemini', geminiKey: '', geminiModel: 'gemini-2.5-flash' },
+  profile: { name: '', sex: 'm', age: 28, height: 178, weight: 80, activity: 1.55, goal: 'maintain', kcalTarget: '', proteinPerKg: 2, apiKey: '', aiModel: 'claude-sonnet-5-5', aiProvider: 'gemini', geminiKey: '', geminiModel: 'auto' },
   foods: {}, eats: [], weights: {}, water: {},
   fasting: { start: '12:00', end: '18:00', mealTimes: ['12:00', '15:00', '17:45'], notify: false },
   customEx: [], templates: [], workouts: [], active: null,
@@ -38,6 +38,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 let S = load();
+if (/^gemini-2\.5/.test(S.profile.geminiModel || '')) S.profile.geminiModel = 'auto';
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const UI = { tab: 'food', date: dkey(), calMonth: dkey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), fastMonth: null, gymView: 'week', weekOff: 0, report: 'week', progEx: null, offResults: [], aiItems: [], tplDraft: null, pickCb: null, rest: null };
 
@@ -319,16 +320,50 @@ async function aiAnalyze(dataUrl) {
 const AI_PROMPT = `Bu fotoğraftaki yiyecek ve içecekleri tanımla, her birinin porsiyon gramajını görsel ipuçlarından (tabak boyutu vb.) tahmin et ve besin değerlerini hesapla. Türk mutfağını iyi bil. Yalnızca şu JSON'u döndür, başka metin yazma:
 {"items":[{"name":"Türkçe yemek adı","grams":150,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium_mg":0}],"note":"kısa Türkçe not (isteğe bağlı)"}
 Değerler o porsiyonun TOPLAMI olsun (100 g başına değil). Yiyecek yoksa items boş dizi olsun.`;
-async function geminiAnalyze(dataUrl) {
-  const model = (S.profile.geminiModel || 'gemini-2.5-flash').trim();
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+const GAPI = 'https://generativelanguage.googleapis.com/v1beta';
+// Anahtara açık modelleri listele, fotoğraf analizi için en uygun Flash modellerini sırala
+async function geminiModels(force) {
+  if (UI.gmodels && !force) return UI.gmodels;
+  const res = await fetch(`${GAPI}/models?pageSize=1000`, { headers: { 'x-goog-api-key': S.profile.geminiKey } });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 400 || res.status === 403 ? 'API anahtarı geçersiz. Profil → AI ayarlarından kontrol et.' : (j.error?.message || 'Model listesi alınamadı'));
+  const ver = n => +((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  const list = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map(m => m.name.replace(/^models\//, ''))
+    .filter(n => /^gemini-/.test(n) && /flash/.test(n) && !/(tts|image|audio|live|embedding|thinking|exp|computer|robotics|veo|imagen)/.test(n));
+  const score = n => (n === 'gemini-flash-latest' ? 1000 : 0) + ver(n) * 10 - (/lite/.test(n) ? 3 : 0) - (/preview/.test(n) ? 5 : 0) - (/-\d{3,}$|-\d{2}-\d{4}$/.test(n) ? 1 : 0);
+  UI.gmodels = [...new Set(list)].sort((a, b) => score(b) - score(a));
+  return UI.gmodels;
+}
+async function geminiCall(model, dataUrl) {
+  const res = await fetch(`${GAPI}/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': S.profile.geminiKey },
     body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: dataUrl.split(',')[1] } }, { text: AI_PROMPT }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
   });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) { if (res.status === 429) throw new Error('Ücretsiz kullanım limiti doldu. Biraz bekleyip tekrar dene (günlük limit gece yarısı Pasifik saatiyle sıfırlanır).'); if (res.status === 400 || res.status === 403) throw new Error((j.error?.message || 'Anahtar geçersiz') + ' — Profil → AI ayarlarından anahtarı kontrol et.'); if (res.status === 404) throw new Error(`"${model}" modeli bulunamadı. Profil → AI ayarlarından başka bir model seç.`); throw new Error(j.error?.message || res.status); }
-  const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''); const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('Yanıt çözümlenemedi, tekrar dene');
-  return JSON.parse(m[0]);
+  return { res, j };
+}
+async function geminiAnalyze(dataUrl) {
+  const chosen = (S.profile.geminiModel || 'auto').trim();
+  let cands = chosen === 'auto' ? [] : [chosen];
+  try { const all = await geminiModels(); cands = [...new Set(cands.concat(all))]; } catch (e) { if (!cands.length) throw e; }
+  if (!cands.length) throw new Error('Anahtarına açık uygun Gemini modeli bulunamadı.');
+  let lastErr = '', limited = false;
+  for (const m of cands.slice(0, 6)) {
+    const { res, j } = await geminiCall(m, dataUrl);
+    if (res.ok) {
+      if (chosen === 'auto') UI.gUsed = m;
+      const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''); const mm = txt.match(/\{[\s\S]*\}/);
+      if (!mm) throw new Error('Yanıt çözümlenemedi, tekrar dene');
+      return JSON.parse(mm[0]);
+    }
+    lastErr = j.error?.message || String(res.status);
+    if (res.status === 429) { limited = true; continue; }       // bu modelin limiti doldu → sıradakini dene
+    if (res.status === 404 || res.status === 403 || /not found|not supported|no longer|access/i.test(lastErr)) continue; // modele erişim yok → sıradaki
+    if (res.status === 400 && /api key/i.test(lastErr)) throw new Error('API anahtarı geçersiz. Profil → AI ayarlarından kontrol et.');
+    throw new Error(lastErr);
+  }
+  throw new Error(limited ? 'Ücretsiz kullanım limiti doldu. Biraz bekleyip tekrar dene.' : `Hiçbir model yanıt vermedi: ${lastErr}`);
 }
 function addAi() {
   const now = UI.date === dkey() ? new Date() : (() => { const d = parseKey(UI.date); d.setHours(13, 0); return d; })(); const k = dkey(now);
@@ -674,13 +709,13 @@ function renderProfile() {
   <div style="margin-top:12px">${barChart(days.map(k => fd[k]?.hours != null && !fd[k].ongoing ? Math.round(fd[k].hours * 10) / 10 : 0), days.map((k, i) => nd === 7 ? DN[wdx(parseKey(k))] : (i % 5 === 0 ? parseKey(k).getDate() : '')), { target: fastGoalH(), values: nd === 7, fmtv: v => fmt(v, 0) + 'H', color: v => v >= fastGoalH() - .25 ? 'var(--orange)' : '#7a4a2a', h: 140 })}</div></div>`;
 
   h += `<div class="card"><h3>⚙️ Ayarlar ve veri</h3>
-  <div class="item tap" data-act="aiSettings"><div class="grow"><div class="name">✨ AI fotoğraf analizi</div><div class="small muted">${aiKey() ? (p.aiProvider === 'claude' ? 'Claude · ' + esc(p.aiModel) : 'Gemini (ücretsiz) · ' + esc(p.geminiModel)) : 'API anahtarı girilmedi'}</div></div><span>›</span></div>
+  <div class="item tap" data-act="aiSettings"><div class="grow"><div class="name">✨ AI fotoğraf analizi</div><div class="small muted">${aiKey() ? (p.aiProvider === 'claude' ? 'Claude · ' + esc(p.aiModel) : 'Gemini (ücretsiz) · ' + (p.geminiModel === 'auto' ? 'otomatik model' : esc(p.geminiModel))) : 'API anahtarı girilmedi'}</div></div><span>›</span></div>
   <div class="item tap" data-act="askNotify"><div class="grow"><div class="name">🔔 Bildirimler</div><div class="small muted">${S.fasting.notify && 'Notification' in window && Notification.permission === 'granted' ? 'Açık' : 'Kapalı'}</div></div><span>›</span></div>
   <div class="item tap" data-act="seedDemo"><div class="grow"><div class="name">🧪 Demo veri yükle</div><div class="small muted">Test için son 6 haftalık örnek kayıt ekler</div></div><span>›</span></div>
   <div class="item tap" data-act="exportData"><div class="grow"><div class="name">⬇️ Verileri dışa aktar</div><div class="small muted">JSON yedeği indir</div></div><span>›</span></div>
   <div class="item tap" data-act="importData"><div class="grow"><div class="name">⬆️ Yedekten yükle</div></div><span>›</span></div>
   <div class="item tap" data-act="resetData"><div class="grow"><div class="name" style="color:var(--red)">🗑️ Tüm verileri sil</div></div><span>›</span></div>
-  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. fitgoko v0.2</div></div>`;
+  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. fitgoko v0.2.1</div></div>`;
   return h;
 }
 function editProfile() {
@@ -698,15 +733,15 @@ function aiSettings() {
   <div class="seg"><button class="${g ? 'on' : ''}" data-act="aiProv" data-v="gemini">Google Gemini · ücretsiz</button><button class="${!g ? 'on' : ''}" data-act="aiProv" data-v="claude">Claude · ücretli</button></div>
   ${g ? `<p class="small muted">Ücretsiz anahtar almak için: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--lime)">aistudio.google.com/apikey</a> → Google hesabınla gir → "Create API key". Kart bilgisi istemez. Ücretsiz katmanda günlük istek sınırı var ve gönderilen fotoğraflar Google tarafından modellerini geliştirmek için kullanılabilir.</p>
   <label>Gemini API anahtarı</label><input id="gk" value="${esc(p.geminiKey)}" placeholder="AIza..." autocomplete="off">
-  <label>Model</label><input id="gm" value="${esc(p.geminiModel)}" list="gml"><datalist id="gml"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"></datalist>
-  <div class="tiny muted" style="margin-top:4px">Varsayılan gemini-2.5-flash. Limit dolarsa gemini-2.5-flash-lite dene.</div>`
+  <label>Model</label><div class="row"><select id="gm">${['auto', ...(UI.gmodels || []), ...(p.geminiModel !== 'auto' && !(UI.gmodels || []).includes(p.geminiModel) ? [p.geminiModel] : [])].map(m => `<option value="${esc(m)}" ${p.geminiModel === m ? 'selected' : ''}>${m === 'auto' ? 'Otomatik (önerilen)' : esc(m)}</option>`).join('')}</select><button class="btn sm" style="flex:none" data-act="gList">Modelleri yükle</button></div>
+  <div class="tiny muted" style="margin-top:4px" id="gmi">Otomatik: anahtarına açık en güncel Flash modelini bulur; biri çalışmazsa sıradakini dener.${UI.gUsed ? ' Son kullanılan: ' + esc(UI.gUsed) : ''}</div>`
   : `<p class="small muted">Anthropic hesabında kredi gerektirir: console.anthropic.com → API Keys.</p>
   <label>Anthropic API anahtarı</label><input id="ak" value="${esc(p.apiKey)}" placeholder="sk-ant-..." autocomplete="off">
   <label>Model</label><select id="am">${[['claude-sonnet-5-5', 'Claude Sonnet 5.5'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (daha ucuz)'], ['claude-opus-5-5', 'Claude Opus 5.5']].map(([v, n]) => `<option value="${v}" ${p.aiModel === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
   <p class="tiny muted">Anahtar yalnızca bu tarayıcıda saklanır; istekler doğrudan Google'a ya da Anthropic'e gider.</p>
   <button class="btn pri block" style="margin-top:8px" data-act="saveKey">${UI.afterKey ? 'Kaydet ve fotoğrafa geç' : 'Kaydet'}</button>`);
 }
-function readAiForm() { if ($('#gk')) { S.profile.geminiKey = $('#gk').value.trim(); S.profile.geminiModel = $('#gm').value.trim() || 'gemini-2.5-flash'; } if ($('#ak')) { S.profile.apiKey = $('#ak').value.trim(); S.profile.aiModel = $('#am').value; } }
+function readAiForm() { if ($('#gk')) { S.profile.geminiKey = $('#gk').value.trim(); S.profile.geminiModel = $('#gm').value || 'auto'; } if ($('#ak')) { S.profile.apiKey = $('#ak').value.trim(); S.profile.aiModel = $('#am').value; } }
 
 /* ---------- barkod ---------- */
 async function barcodeSheet() {
@@ -813,6 +848,7 @@ const A = {
   delFood: el => { removeFood(el.dataset.id); save(); closeSheet(); render(); toast('Silindi'); },
   pickPhoto: () => $('#pf').click(),
   saveKey: () => { readAiForm(); save(); toast('Kaydedildi'); const go = UI.afterKey && aiKey(); UI.afterKey = false; if (go) photoFood(); else { closeSheet(); render(); } },
+  gList: async () => { readAiForm(); save(); if (!S.profile.geminiKey) return toast('Önce anahtarı gir'); $('#gmi').textContent = 'Modeller yükleniyor…'; try { const l = await geminiModels(true); aiSettings(); toast(l.length ? `${l.length} model bulundu` : 'Uygun model bulunamadı'); } catch (e) { $('#gmi').textContent = e.message; } },
   aiProv: el => { readAiForm(); S.profile.aiProvider = el.dataset.v; save(); aiSettings(); },
   barcode: barcodeSheet, barcodeGo: () => { const c = $('#bc').value.replace(/\D/g, ''); if (c.length < 6) return toast('Geçerli barkod gir'); barcodeFound(c); },
   water: el => { const k = UI.date; S.water[k] = Math.max(0, (S.water[k] || 0) + +el.dataset.d); save(); render(); },
