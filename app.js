@@ -196,7 +196,7 @@ function renderFood() {
     const items = list.filter(e => e.meal === id); if (!items.length) return;
     const kc = items.reduce((a, e) => a + nut(e).kcal, 0);
     h += `<div class="meal-h"><span>${ic} ${name}</span><span class="small muted">${fmt(kc)} kcal</span></div>`;
-    items.forEach(e => { const n = nut(e); h += `<div class="item tap" data-act="editFood" data-id="${e.id}"><div class="grow"><div class="name">${e.ai ? '✨ ' : ''}${esc(e.name)}</div><div class="small muted">${fmt(e.grams)} g · ${timeStr(e.ts)} · P ${fmt(n.p)} K ${fmt(n.c)} Y ${fmt(n.f)}</div></div><div class="k">${fmt(n.kcal)}</div></div>`; });
+    items.forEach(e => { const n = nut(e); h += `<div class="item tap" data-act="editFood" data-id="${e.id}"><div class="grow"><div class="name">${e.ai ? '✨ ' : ''}${esc(e.name)}</div><div class="small muted">${fmt(e.grams)} g · ${timeStr(e.ts)} · Pro ${fmt(n.p)}g · Karb ${fmt(n.c)}g · Yağ ${fmt(n.f)}g</div></div><div class="k">${fmt(n.kcal)}</div></div>`; });
   });
   h += `</div>`;
   h += `<div class="card">${monthGrid(UI.calMonth, 'calNav', (dk, d) => {
@@ -241,7 +241,7 @@ function portionSheet(item, entry) {
   const isEdit = !!entry; const g = entry ? entry.grams : item.portion || 100;
   const baseDate = entry ? new Date(entry.ts) : (UI.date === dkey() ? new Date() : (() => { const d = parseKey(UI.date); d.setHours(13, 0); return d; })());
   UI.portion = { item, entry };
-  openSheet(`<h3>${esc(item.name)}</h3><div class="small muted">100 g: ${fmt(item.per.kcal)} kcal · P ${fmt(item.per.p, 1)} · K ${fmt(item.per.c, 1)} · Y ${fmt(item.per.f, 1)}</div>
+  openSheet(`<h3>${esc(item.name)}</h3><div class="small muted">100 g: ${fmt(item.per.kcal)} kcal · Pro ${fmt(item.per.p, 1)}g · Karb ${fmt(item.per.c, 1)}g · Yağ ${fmt(item.per.f, 1)}g</div>
    <label>Miktar (gram)</label><input id="pg" type="number" inputmode="decimal" value="${g}">
    <div class="row" style="margin-top:8px;flex-wrap:wrap">${[...new Set([item.portion || 100, 50, 100, 150, 200, 250])].map(x => `<button class="chip" data-act="setG" data-g="${x}">${x} g</button>`).join('')}</div>
    <div class="grid2"><div><label>Saat</label><input id="pt" type="time" value="${pad(baseDate.getHours())}:${pad(baseDate.getMinutes())}"></div>
@@ -249,7 +249,7 @@ function portionSheet(item, entry) {
    <div class="card tight" style="margin-top:14px" id="pprev"></div>
    <button class="btn pri block" data-act="savePortion">${isEdit ? 'Kaydet' : 'Ekle'}</button>
    ${isEdit ? `<button class="btn danger block" style="margin-top:8px" data-act="delFood" data-id="${entry.id}">Sil</button>` : ''}`);
-  const upd = () => { const n = nut({ per: item.per, grams: +$('#pg').value || 0 }); $('#pprev').innerHTML = `<div class="grid4"><div class="stat"><div class="v">${fmt(n.kcal)}</div><div class="l">kcal</div></div><div class="stat"><div class="v">${fmt(n.p, 1)}</div><div class="l">protein</div></div><div class="stat"><div class="v">${fmt(n.c, 1)}</div><div class="l">karb</div></div><div class="stat"><div class="v">${fmt(n.f, 1)}</div><div class="l">yağ</div></div></div>`; };
+  const upd = () => { const n = nut({ per: item.per, grams: +$('#pg').value || 0 }); $('#pprev').innerHTML = `<div class="grid4"><div class="stat"><div class="v">${fmt(n.kcal)}</div><div class="l">kcal</div></div><div class="stat"><div class="v">${fmt(n.p, 1)}</div><div class="l">Protein (g)</div></div><div class="stat"><div class="v">${fmt(n.c, 1)}</div><div class="l">Karb (g)</div></div><div class="stat"><div class="v">${fmt(n.f, 1)}</div><div class="l">Yağ (g)</div></div></div>`; };
   $('#pg').oninput = upd; upd();
 }
 function savePortion() {
@@ -295,7 +295,7 @@ async function handlePhoto(file) {
     let h = `<img class="preview" src="${data}">`;
     if (r.note) h += `<div class="small muted" style="margin-bottom:8px">💬 ${esc(r.note)}</div>`;
     if (!UI.aiItems.length) h += '<div class="muted">Yemek tespit edilemedi. Daha net bir fotoğraf dene.</div>';
-    UI.aiItems.forEach((it, i) => h += `<div class="item"><input type="checkbox" checked data-ai="${i}" class="aion"><div class="grow"><div class="name">${esc(it.name)}</div><div class="small muted">P ${fmt(it.p)} · K ${fmt(it.c)} · Y ${fmt(it.f)} · <b>${fmt(it.kcal)} kcal</b></div></div><input type="number" class="aig" data-ai="${i}" value="${it.grams}" style="width:76px;text-align:center"><span class="small muted">g</span></div>`);
+    UI.aiItems.forEach((it, i) => h += `<div class="item"><input type="checkbox" checked data-ai="${i}" class="aion"><div class="grow"><div class="name">${esc(it.name)}</div><div class="small muted">Pro ${fmt(it.p)}g · Karb ${fmt(it.c)}g · Yağ ${fmt(it.f)}g · <b>${fmt(it.kcal)} kcal</b></div></div><input type="number" class="aig" data-ai="${i}" value="${it.grams}" style="width:76px;text-align:center"><span class="small muted">g</span></div>`);
     if (UI.aiItems.length) h += `<div class="small muted" style="margin:6px 0 12px">Gramajı değiştirirsen değerler orantılı güncellenir.</div><button class="btn pri block" data-act="addAi">Seçilenleri ekle</button>`;
     out.innerHTML = h;
   } catch (e) { out.innerHTML = `<img class="preview" src="${data}"><div class="warn">AI hatası: ${esc(e.message)}</div><button class="btn block" data-act="addFood">Manuel aramaya geç</button>`; }
@@ -339,9 +339,8 @@ function renderFast() {
   const eh = F.eating ? 0 : F.elapsedH, cur = stageAt(eh), pct = Math.min(1, eh / 24);
   h += `<div class="stages"><div class="bar" style="width:calc((100% - 24px) * ${pct})"></div>${FAST_STAGES.map(s => `<div class="stg ${eh >= s.h ? 'on' : ''} ${s === cur ? 'cur' : ''}"><div class="b">${s.ic}</div><div class="h">${s.h}s</div></div>`).join('')}</div>`;
   h += `<div class="stageinfo"><div class="e">${cur.ic}</div><div><b>${cur.t}</b><div class="small muted">${cur.d}</div></div></div>`;
-  h += `<div class="grid2" style="margin-top:14px"><button class="btn org" data-act="eatNow">🍴 Şimdi yedim</button><button class="btn" data-act="eatAt">🕒 Saat seçerek</button></div>`;
-  h += `<div class="tiny muted" style="margin-top:10px;text-align:center">Kalori sekmesine eklediğin her yemek de oruç sayacını otomatik sıfırlar. Evre süreleri yaklaşıktır, kişiden kişiye değişir.</div></div>`;
-
+  h += `</div>`;
+  h += mealsCard(F);
   // plan
   h += `<div class="card"><div class="card-h"><h3>Programın</h3><button class="btn sm" data-act="fastSettings">Düzenle</button></div>
   <div class="grid3"><div class="stat"><div class="v" style="font-size:15px">${S.fasting.start}–${S.fasting.end}</div><div class="l">Yeme penceresi</div></div><div class="stat"><div class="v">${fmt(goal, 1)}:${fmt(winLenH(), 1)}</div><div class="l">Oruç : yeme</div></div><div class="stat"><div class="v">${S.fasting.mealTimes.length}</div><div class="l">Öğün hatırlatıcı</div></div></div>
@@ -364,6 +363,32 @@ function renderFast() {
     const r = fd[k], hrs = r?.hours; const cls = hrs == null ? '' : hrs >= goal - .25 ? 'fast2' : 'fast1';
     return `<div class="c ${cls} ${k === dkey() ? 'today' : ''}" data-act="fastDay" data-k="${k}">${r?.off ? '<span class="dot"></span>' : ''}<span class="n">${d}</span>${hrs != null ? `<span class="v">${fmt(hrs, 0)}H</span>` : ''}</div>`;
   })}<div class="legend"><span><i style="background:rgba(255,138,61,.6)"></i>Hedefe ulaşıldı</span><span><i style="background:rgba(255,138,61,.25)"></i>Hedefin altında</span><span><i style="background:var(--pink);border-radius:9px"></i>Program dışı yeme</span></div></div>`;
+  return h;
+}
+// yeme kayıtlarını öğünlere böl (60 dk içindeki kayıtlar aynı öğün)
+function mealGroups(k) {
+  const ev = [];
+  (S.foods[k] || []).forEach(e => ev.push({ ts: e.ts, e }));
+  S.eats.forEach(t => { if (dkey(new Date(t)) === k) ev.push({ ts: t, e: null }); });
+  ev.sort((a, b) => a.ts - b.ts);
+  const g = [];
+  ev.forEach(x => { const last = g[g.length - 1]; if (last && x.ts - last.end <= 60 * 60000) { last.items.push(x); last.end = x.ts; } else g.push({ start: x.ts, end: x.ts, items: [x] }); });
+  g.forEach(m => { m.kcal = m.items.reduce((a, x) => a + (x.e ? nut(x.e).kcal : 0), 0); const d = new Date(m.start); m.off = !inWindow(d.getHours() * 60 + d.getMinutes()); });
+  return g;
+}
+function mealsCard(F) {
+  let k = dkey(), groups = mealGroups(k), label = 'Bugünkü öğünler';
+  if (!groups.length) { const y = dkey(addDays(new Date(), -1)); groups = mealGroups(y); if (groups.length) { k = y; label = 'Dünkü öğünler'; } }
+  const tot = groups.reduce((a, m) => a + m.kcal, 0);
+  let h = `<div class="card"><div class="card-h"><h3>🍽️ ${label}</h3><span class="small muted">${groups.length ? fmt(tot) + ' kcal' : ''}</span></div>`;
+  if (!groups.length) h += `<div class="small muted" style="margin-bottom:12px">Henüz öğün yok. Kalori sekmesine yemek eklediğinde burada 1. öğün, 2. öğün… olarak görünür ve oruç sayacın otomatik başlar.</div>`;
+  groups.forEach((m, i) => {
+    const names = m.items.map(x => x.e ? x.e.name : 'Kalorisiz kayıt');
+    h += `<div class="item tap" data-act="mealOpen" data-k="${k}" data-t="${m.start}"><div class="grow"><div class="name">${i + 1}. öğün <span class="muted small" style="font-weight:500">· ${timeStr(m.start)}</span> ${m.off ? '<span class="badge">program dışı</span>' : ''}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(names.join(', '))}</div></div><div class="k">${fmt(m.kcal)}<div class="tiny muted" style="font-weight:400">kcal</div></div></div>`;
+    const nx = groups[i + 1]; if (nx) h += `<div class="tiny muted" style="text-align:center;padding:2px 0">⏳ ${durStr(nx.start - m.end)} ara</div>`;
+  });
+  h += `<div class="grid2" style="margin-top:12px"><button class="btn org" data-act="mealAdd">+ Öğün ekle</button><button class="btn" data-act="mealPhoto">📷 Fotoğrafla</button></div>
+  <div class="tiny muted" style="margin-top:10px;text-align:center">Öğünler kalori sekmesindeki kayıtlardan gelir; 1 saat içinde eklenenler aynı öğün sayılır. Evre süreleri yaklaşıktır, kişiden kişiye değişir.</div></div>`;
   return h;
 }
 function fastDaySheet(k) {
@@ -707,9 +732,9 @@ const A = {
   pickPhoto: () => $('#pf').click(),
   saveKey: () => { S.profile.apiKey = $('#ak').value.trim(); if ($('#am')) S.profile.aiModel = $('#am').value; save(); toast('Kaydedildi'); if (UI.tab === 'food' && S.profile.apiKey && !$('#am')) photoFood(); else { closeSheet(); render(); } },
   // oruç
-  eatNow: () => { S.eats.push(Date.now()); save(); render(); toast('Yeme kaydedildi — oruç sayacı sıfırlandı'); },
-  eatAt: () => openSheet(`<h3>Yeme zamanı ekle</h3><div class="grid2"><div><label>Tarih</label><input id="ed" type="date" value="${dkey()}"></div><div><label>Saat</label><input id="et" type="time" value="${timeStr(Date.now())}"></div></div><button class="btn org block" style="margin-top:14px" data-act="saveEat">Kaydet</button>`),
-  saveEat: () => { const d = parseKey($('#ed').value); const [h, m] = $('#et').value.split(':').map(Number); d.setHours(h, m); S.eats.push(d.getTime()); save(); closeSheet(); render(); toast('Kaydedildi'); },
+  mealAdd: () => { UI.tab = 'food'; UI.date = dkey(); render(); openAddFood(); },
+  mealPhoto: () => { UI.tab = 'food'; UI.date = dkey(); render(); photoFood(); },
+  mealOpen: el => { UI.tab = 'food'; UI.date = el.dataset.k; render(); scrollTo(0, 0); },
   delEat: el => { S.eats = S.eats.filter(t => t !== +el.dataset.t); save(); closeSheet(); render(); },
   fastDay: el => fastDaySheet(el.dataset.k),
   fastSettings, fastPreset: el => { $('#fs').value = el.dataset.a; $('#fe').value = el.dataset.b; },
@@ -768,7 +793,7 @@ document.addEventListener('input', e => {
     else S.active.exercises[+t.dataset.x].sets[+t.dataset.s][t.dataset.f] = t.value;
     save();
   }
-  if (t.classList.contains('aig')) { const it = UI.aiItems[+t.dataset.ai], sc = (+t.value || 0) / (it.grams || 1); t.closest('.item').querySelector('.small').innerHTML = `P ${fmt(it.p * sc)} · K ${fmt(it.c * sc)} · Y ${fmt(it.f * sc)} · <b>${fmt(it.kcal * sc)} kcal</b>`; }
+  if (t.classList.contains('aig')) { const it = UI.aiItems[+t.dataset.ai], sc = (+t.value || 0) / (it.grams || 1); t.closest('.item').querySelector('.small').innerHTML = `Pro ${fmt(it.p * sc)}g · Karb ${fmt(it.c * sc)}g · Yağ ${fmt(it.f * sc)}g · <b>${fmt(it.kcal * sc)} kcal</b>`; }
 });
 document.addEventListener('change', e => { if (e.target.dataset.actChange === 'progEx') { UI.progEx = e.target.value; render(); } });
 
