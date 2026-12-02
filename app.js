@@ -38,6 +38,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
+const APP_V = 'fitgoko v0.2.3';
 let S = load();
 try { UI_GUSED = localStorage.getItem('fg_gused'); } catch (e) { }
 if (/^gemini-2\.5/.test(S.profile.geminiModel || '')) S.profile.geminiModel = 'auto';
@@ -306,7 +307,7 @@ async function handlePhoto(file) {
     UI.aiItems.forEach((it, i) => h += `<div class="item"><input type="checkbox" checked data-ai="${i}" class="aion"><div class="grow"><div class="name">${esc(it.name)}</div><div class="small muted">Pro ${fmt(it.p)}g · Karb ${fmt(it.c)}g · Yağ ${fmt(it.f)}g · <b>${fmt(it.kcal)} kcal</b></div></div><input type="number" class="aig" data-ai="${i}" value="${it.grams}" style="width:76px;text-align:center"><span class="small muted">g</span></div>`);
     if (UI.aiItems.length) h += `<div class="small muted" style="margin:6px 0 12px">Gramajı değiştirirsen değerler orantılı güncellenir.</div><button class="btn pri block" data-act="addAi">Seçilenleri ekle</button>`;
     out.innerHTML = h;
-  } catch (e) { out.innerHTML = `<img class="preview" src="${data}"><div class="warn">AI hatası: ${esc(e.message)}</div><button class="btn block" data-act="addFood">Manuel aramaya geç</button>`; }
+  } catch (e) { UI.lastPhoto = file; out.innerHTML = `<img class="preview" src="${data}"><div class="warn">AI hatası: ${esc(e.message)}</div><div class="grid2"><button class="btn pri" data-act="aiRetry">↻ Tekrar dene</button><button class="btn" data-act="addFood">Manuel ara</button></div><div class="tiny muted" style="margin-top:6px">${APP_V}</div>`; }
 }
 async function aiAnalyze(dataUrl) {
   if (S.profile.aiProvider !== 'claude') return geminiAnalyze(dataUrl);
@@ -366,9 +367,16 @@ async function geminiAnalyze(dataUrl) {
   try { const all = await geminiModels(); cands = [...new Set(cands.concat(all))]; } catch (e) { if (!cands.length) throw e; }
   if (!cands.length) throw new Error('Anahtarına açık uygun Gemini modeli bulunamadı.');
   if (UI.gUsed && chosen === 'auto') cands = [UI.gUsed, ...cands.filter(x => x !== UI.gUsed)]; // en son çalışanı önce dene
-  let lastErr = '', limited = false;
-  for (const m of cands.slice(0, 3)) {
-    const { res, j } = await geminiCall(m, dataUrl);
+  // yoğunluğa karşı: ilk 2 güçlü model + en az bir lite model dene
+  const lite = cands.filter(x => /lite/.test(x)), full = cands.filter(x => !/lite/.test(x));
+  const order = [...new Set([...full.slice(0, 2), ...lite.slice(0, 2), ...cands])].slice(0, 5);
+  let lastErr = '', limited = false, busy = false;
+  for (let i = 0; i < order.length; i++) {
+    const m = order[i];
+    let { res, j } = await geminiCall(m, dataUrl);
+    const isBusy = r => r.status === 503 || /high demand|overloaded|unavailable|try again later/i.test(j.error?.message || '');
+    if (!res.ok && isBusy(res)) { aiStatus(`${m} yoğun, 3 sn sonra tekrar deneniyor…`); await new Promise(r => setTimeout(r, 3000)); ({ res, j } = await geminiCall(m, dataUrl)); }
+    if (!res.ok && isBusy(res)) { busy = true; lastErr = j.error?.message || '503'; aiStatus(`${m} yoğun, başka model deneniyor…`); continue; }
     if (res.ok) {
       if (chosen === 'auto') { UI.gUsed = m; try { localStorage.setItem('fg_gused', m); } catch (e) { } }
       const txt = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''); const mm = txt.match(/\{[\s\S]*\}/);
@@ -381,6 +389,7 @@ async function geminiAnalyze(dataUrl) {
     if (res.status === 400 && /api key/i.test(lastErr)) throw new Error('API anahtarı geçersiz. Profil → AI ayarlarından kontrol et.');
     throw new Error(lastErr);
   }
+  if (busy) throw new Error('Google\'ın Gemini sunucuları şu an çok yoğun (denenen: ' + order.join(', ') + '). Birkaç dakika sonra tekrar dene; bu geçici bir durum.');
   throw new Error(limited ? 'Ücretsiz kullanım limiti doldu. Biraz bekleyip tekrar dene.' : `Modeller yanıt vermedi (${lastErr}). İnternet bağlantını kontrol edip tekrar dene.`);
 }
 function addAi() {
@@ -733,7 +742,7 @@ function renderProfile() {
   <div class="item tap" data-act="exportData"><div class="grow"><div class="name">⬇️ Verileri dışa aktar</div><div class="small muted">JSON yedeği indir</div></div><span>›</span></div>
   <div class="item tap" data-act="importData"><div class="grow"><div class="name">⬆️ Yedekten yükle</div></div><span>›</span></div>
   <div class="item tap" data-act="resetData"><div class="grow"><div class="name" style="color:var(--red)">🗑️ Tüm verileri sil</div></div><span>›</span></div>
-  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. fitgoko v0.2.2</div></div>`;
+  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. ${APP_V}</div></div>`;
   return h;
 }
 function editProfile() {
@@ -866,6 +875,7 @@ const A = {
   delFood: el => { removeFood(el.dataset.id); save(); closeSheet(); render(); toast('Silindi'); },
   pickPhoto: () => $('#pf').click(),
   saveKey: () => { readAiForm(); save(); toast('Kaydedildi'); const go = UI.afterKey && aiKey(); UI.afterKey = false; if (go) photoFood(); else { closeSheet(); render(); } },
+  aiRetry: () => UI.lastPhoto && handlePhoto(UI.lastPhoto),
   aiCancel: () => { UI.aiAbort?.abort('user'); },
   gList: async () => { readAiForm(); save(); if (!S.profile.geminiKey) return toast('Önce anahtarı gir'); $('#gmi').textContent = 'Modeller yükleniyor…'; try { const l = await geminiModels(true); aiSettings(); toast(l.length ? `${l.length} model bulundu` : 'Uygun model bulunamadı'); } catch (e) { $('#gmi').textContent = e.message; } },
   aiProv: el => { readAiForm(); S.profile.aiProvider = el.dataset.v; save(); aiSettings(); },
