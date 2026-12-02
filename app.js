@@ -25,8 +25,8 @@ const prettyDate = k => { const d = parseKey(k); const t = dkey(); if (k === t) 
 /* ================= durum ================= */
 const KEY = 'fitgoko.v1';
 const defaults = () => ({
-  profile: { name: '', sex: 'm', age: 28, height: 178, weight: 80, activity: 1.55, goal: 'maintain', kcalTarget: '', proteinPerKg: 2, apiKey: '', aiModel: 'claude-sonnet-5-5' },
-  foods: {}, eats: [],
+  profile: { name: '', sex: 'm', age: 28, height: 178, weight: 80, activity: 1.55, goal: 'maintain', kcalTarget: '', proteinPerKg: 2, apiKey: '', aiModel: 'claude-sonnet-5-5', aiProvider: 'gemini', geminiKey: '', geminiModel: 'gemini-2.5-flash' },
+  foods: {}, eats: [], weights: {}, water: {},
   fasting: { start: '12:00', end: '18:00', mealTimes: ['12:00', '15:00', '17:45'], notify: false },
   customEx: [], templates: [], workouts: [], active: null,
 });
@@ -43,9 +43,9 @@ const UI = { tab: 'food', date: dkey(), calMonth: dkey(new Date(new Date().getFu
 
 /* ================= UI altyapısı ================= */
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2400); }
-function openSheet(html, full = false) { $('#sheetBody').innerHTML = `<div class="grab"></div>` + html; $('#sheet').classList.toggle('full', full); $('#sheet').classList.remove('hidden'); }
+function openSheet(html, full = false) { $('#sheetBody').innerHTML = `<div class="grab"></div>${full ? '' : '<button class="sheet-x" data-act="closeSheet" aria-label="Kapat">✕</button>'}` + html; $('#sheet').classList.toggle('full', full); $('#sheet').classList.remove('hidden'); }
 function closeSheet() { $('#sheet').classList.add('hidden'); $('#sheetBody').innerHTML = ''; }
-function openSheet2(html) { $('#sheet2Body').innerHTML = `<div class="grab"></div>` + html; $('#sheet2').classList.remove('hidden'); }
+function openSheet2(html) { $('#sheet2Body').innerHTML = `<div class="grab"></div><button class="sheet-x" data-act="closeSheet2" aria-label="Kapat">✕</button>` + html; $('#sheet2').classList.remove('hidden'); }
 function ask(msg, fn, yes = 'Evet') { UI.askFn = fn; openSheet2(`<h3 style="margin-bottom:16px">${msg}</h3><div class="grid2"><button class="btn" data-act="closeSheet2">Vazgeç</button><button class="btn pri" data-act="askYes">${yes}</button></div>`); }
 function closeSheet2() { $('#sheet2').classList.add('hidden'); $('#sheet2Body').innerHTML = ''; }
 function ring(pct, color, size = 150, stroke = 12, inner = '', track = '#232932') {
@@ -188,14 +188,14 @@ function renderFood() {
   h += `<div class="card"><div class="row" style="align-items:center;gap:16px">
     ${ring(t.kcal / T.kcal, t.kcal > T.kcal * 1.05 ? 'var(--red)' : 'var(--lime)', 142, 13, `<div class="big">${fmt(t.kcal)}</div><div class="tiny muted">/ ${fmt(T.kcal)} kcal</div><div class="small" style="margin-top:4px;color:${rem >= 0 ? 'var(--green)' : 'var(--red)'}">${rem >= 0 ? fmt(rem) + ' kaldı' : fmt(-rem) + ' fazla'}</div>`)}
     <div style="flex:1">${bar('Protein', t.p, T.protein, 'var(--blue)')}${bar('Karbonhidrat', t.c, T.carbs, 'var(--lime)')}${bar('Yağ', t.f, T.fat, 'var(--orange)')}</div></div>
-    <div class="micros"><span class="chip">🌾 Lif ${fmt(t.fib, 1)}/${T.fiber}g</span><span class="chip">🍬 Şeker ${fmt(t.sug, 1)}/${T.sugar}g</span><span class="chip" style="${t.na > T.sodium ? 'color:var(--red)' : ''}">🧂 Sodyum ${fmt(t.na)}/${T.sodium}mg</span></div></div>`;
-  h += `<div class="grid2" style="margin-bottom:12px"><button class="btn pri" data-act="photoFood">📷 Fotoğrafla ekle</button><button class="btn" data-act="addFood">🔍 Ara / gram ile</button></div>`;
+    <div class="micros"><span class="chip">🌾 Lif ${fmt(t.fib, 1)}/${T.fiber}g</span><span class="chip">🍬 Şeker ${fmt(t.sug, 1)}/${T.sugar}g</span><span class="chip" style="${t.na > T.sodium ? 'color:var(--red)' : ''}">🧂 Sodyum ${fmt(t.na)}/${T.sodium}mg</span>${burnOn(k) ? `<span class="chip" style="color:var(--orange)">🔥 Yakılan ${fmt(burnOn(k))} kcal</span>` : ''}</div></div>`;
+  h += waterCard(k);
+  h += `<div class="grid3" style="margin-bottom:12px"><button class="btn pri" data-act="photoFood">📷 Fotoğraf</button><button class="btn" data-act="barcode">▥ Barkod</button><button class="btn" data-act="addFood">🔍 Ara</button></div>`;
   h += `<div class="card">`;
   if (!list.length) h += `<div class="hero-empty"><div class="e">🍽️</div>Bu gün için kayıt yok.<br><span class="small">Fotoğraf çek ya da yemek ara.</span></div>`;
-  MEALS.forEach(([id, name, ic]) => {
-    const items = list.filter(e => e.meal === id); if (!items.length) return;
-    const kc = items.reduce((a, e) => a + nut(e).kcal, 0);
-    h += `<div class="meal-h"><span>${ic} ${name}</span><span class="small muted">${fmt(kc)} kcal</span></div>`;
+  mealGroups(k).forEach((m, i) => {
+    const items = m.items.filter(x => x.e).map(x => x.e); if (!items.length) return;
+    h += `<div class="meal-h"><span>${i + 1}. öğün <span class="small muted" style="font-weight:500">· ${timeStr(m.start)}</span> ${m.off ? '<span class="badge">program dışı</span>' : ''}</span><span class="small muted">${fmt(m.kcal)} kcal</span></div>`;
     items.forEach(e => { const n = nut(e); h += `<div class="item tap" data-act="editFood" data-id="${e.id}"><div class="grow"><div class="name">${e.ai ? '✨ ' : ''}${esc(e.name)}</div><div class="small muted">${fmt(e.grams)} g · ${timeStr(e.ts)} · Pro ${fmt(n.p)}g · Karb ${fmt(n.c)}g · Yağ ${fmt(n.f)}g</div></div><div class="k">${fmt(n.kcal)}</div></div>`; });
   });
   h += `</div>`;
@@ -205,6 +205,13 @@ function renderFood() {
     return `<div class="c ${cls} ${dk === UI.date ? 'sel' : ''} ${dk === dkey() ? 'today' : ''}" data-act="pickDay" data-k="${dk}"><span class="n">${d}</span>${has ? `<span class="v">${fmt(tt.kcal)}</span>` : ''}</div>`;
   })}<div class="legend"><span><i style="background:rgba(61,220,132,.5)"></i>Hedefte</span><span><i style="background:rgba(76,195,255,.5)"></i>Altında</span><span><i style="background:rgba(255,90,90,.5)"></i>Üstünde</span></div></div>`;
   return h;
+}
+const burnOn = k => S.workouts.filter(w => w.date === k).reduce((a, w) => a + wKcal(w), 0);
+const waterTarget = () => Math.round((+S.profile.weight || 75) * 35 / 250) * 250;
+function waterCard(k) {
+  const ml = S.water[k] || 0, tgt = waterTarget(), n = Math.ceil(tgt / 250), full = Math.floor(ml / 250);
+  return `<div class="card tight"><div class="row between"><div style="flex:none"><b>💧 Su</b> <span class="small muted">${fmt(ml)} / ${fmt(tgt)} ml</span></div><div class="row" style="flex:none;gap:6px"><button class="iconbtn" data-act="water" data-d="-250">−</button><button class="iconbtn" data-act="water" data-d="250" style="background:var(--blue);color:#06202d;border-color:var(--blue)">+</button></div></div>
+  <div class="water">${Array.from({ length: Math.max(n, full) }, (_, i) => `<span class="${i < full ? 'on' : ''}" data-act="waterSet" data-n="${i + 1}"></span>`).join('')}</div><div class="tiny muted">Her bardak 250 ml · hedef kilonun × 35 ml</div></div>`;
 }
 function openAddFood() {
   openSheet(`<h3>Yemek ekle</h3><input id="fq" placeholder="Ara: tavuk, pilav, yumurta…" autocomplete="off">
@@ -238,14 +245,15 @@ async function offSearch() {
   } catch (e) { $('#fres').innerHTML = '<div class="muted small">Bağlantı hatası, tekrar dene.</div>'; }
 }
 function portionSheet(item, entry) {
+  stopBarcode();
   const isEdit = !!entry; const g = entry ? entry.grams : item.portion || 100;
   const baseDate = entry ? new Date(entry.ts) : (UI.date === dkey() ? new Date() : (() => { const d = parseKey(UI.date); d.setHours(13, 0); return d; })());
   UI.portion = { item, entry };
   openSheet(`<h3>${esc(item.name)}</h3><div class="small muted">100 g: ${fmt(item.per.kcal)} kcal · Pro ${fmt(item.per.p, 1)}g · Karb ${fmt(item.per.c, 1)}g · Yağ ${fmt(item.per.f, 1)}g</div>
    <label>Miktar (gram)</label><input id="pg" type="number" inputmode="decimal" value="${g}">
    <div class="row" style="margin-top:8px;flex-wrap:wrap">${[...new Set([item.portion || 100, 50, 100, 150, 200, 250])].map(x => `<button class="chip" data-act="setG" data-g="${x}">${x} g</button>`).join('')}</div>
-   <div class="grid2"><div><label>Saat</label><input id="pt" type="time" value="${pad(baseDate.getHours())}:${pad(baseDate.getMinutes())}"></div>
-   <div><label>Öğün</label><select id="pm">${MEALS.map(([id, n]) => `<option value="${id}" ${(entry ? entry.meal : guessMeal(baseDate.getHours())) === id ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+   <label>Saat</label><input id="pt" type="time" value="${pad(baseDate.getHours())}:${pad(baseDate.getMinutes())}">
+   <div class="tiny muted" style="margin-top:4px">Önceki yemekten 1 saat içindeyse aynı öğüne, değilse yeni öğün olarak eklenir.</div>
    <div class="card tight" style="margin-top:14px" id="pprev"></div>
    <button class="btn pri block" data-act="savePortion">${isEdit ? 'Kaydet' : 'Ekle'}</button>
    ${isEdit ? `<button class="btn danger block" style="margin-top:8px" data-act="delFood" data-id="${entry.id}">Sil</button>` : ''}`);
@@ -257,7 +265,7 @@ function savePortion() {
   const [hh, mm] = $('#pt').value.split(':').map(Number); const base = entry ? new Date(entry.ts) : parseKey(UI.date); base.setHours(hh, mm, 0, 0);
   const k = dkey(base);
   if (entry) { removeFood(entry.id); }
-  (S.foods[k] = S.foods[k] || []).push({ id: entry?.id || uid(), name: item.name, per: item.per, grams, ts: base.getTime(), meal: $('#pm').value, ai: item.ai || entry?.ai });
+  (S.foods[k] = S.foods[k] || []).push({ id: entry?.id || uid(), name: item.name, per: item.per, grams, ts: base.getTime(), ai: item.ai || entry?.ai });
   save(); closeSheet(); render(); toast(entry ? 'Güncellendi' : 'Eklendi ✓');
 }
 function removeFood(id) { for (const k in S.foods) { S.foods[k] = S.foods[k].filter(e => e.id !== id); if (!S.foods[k].length) delete S.foods[k]; } }
@@ -273,12 +281,9 @@ function saveManual() {
 }
 
 /* ---- AI fotoğraf ---- */
+const aiKey = () => S.profile.aiProvider === 'claude' ? S.profile.apiKey : S.profile.geminiKey;
 function photoFood() {
-  if (!S.profile.apiKey) {
-    return openSheet(`<h3>📷 AI ile kalori tahmini</h3><p class="small muted">Fotoğraftan yemek tanıma için bir Anthropic (Claude) API anahtarı gerekiyor. Anahtar sadece bu cihazda (tarayıcıda) saklanır, başka hiçbir yere gönderilmez; istekler doğrudan api.anthropic.com'a gider.</p>
-    <label>API anahtarı</label><input id="ak" placeholder="sk-ant-..." autocomplete="off"><button class="btn pri block" style="margin-top:12px" data-act="saveKey">Kaydet ve devam et</button>
-    <p class="tiny muted">Anahtar almak için: console.anthropic.com → API Keys. Profil sekmesinden de değiştirebilirsin.</p>`);
-  }
+  if (!aiKey()) { UI.afterKey = true; return aiSettings(); }
   openSheet(`<h3>📷 Fotoğrafla ekle</h3><p class="small muted">Tabağın fotoğrafını çek; AI yemekleri ve gramajları tahmin etsin. Sonuçları eklemeden önce düzenleyebilirsin.</p>
   <input type="file" id="pf" accept="image/*" capture="environment" style="display:none"><button class="btn pri block" data-act="pickPhoto">Fotoğraf çek / seç</button>
   <div id="aiout"></div>`);
@@ -301,15 +306,28 @@ async function handlePhoto(file) {
   } catch (e) { out.innerHTML = `<img class="preview" src="${data}"><div class="warn">AI hatası: ${esc(e.message)}</div><button class="btn block" data-act="addFood">Manuel aramaya geç</button>`; }
 }
 async function aiAnalyze(dataUrl) {
-  const prompt = `Bu fotoğraftaki yiyecek ve içecekleri tanımla, her birinin porsiyon gramajını görsel ipuçlarından (tabak boyutu vb.) tahmin et ve besin değerlerini hesapla. Türk mutfağını iyi bil. Yalnızca şu JSON'u döndür, başka metin yazma:
-{"items":[{"name":"Türkçe yemek adı","grams":150,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium_mg":0}],"note":"kısa Türkçe not (isteğe bağlı)"}
-Değerler o porsiyonun TOPLAMI olsun (100 g başına değil). Yiyecek yoksa items boş dizi olsun.`;
+  if (S.profile.aiProvider !== 'claude') return geminiAnalyze(dataUrl);
+  const prompt = AI_PROMPT;
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': S.profile.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
     body: JSON.stringify({ model: S.profile.aiModel || 'claude-sonnet-5-5', max_tokens: 1500, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: dataUrl.split(',')[1] } }, { type: 'text', text: prompt }] }] })
   });
   const j = await res.json(); if (!res.ok) throw new Error(j.error?.message || res.status);
   const txt = (j.content || []).map(c => c.text || '').join(''); const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('Yanıt çözümlenemedi');
+  return JSON.parse(m[0]);
+}
+const AI_PROMPT = `Bu fotoğraftaki yiyecek ve içecekleri tanımla, her birinin porsiyon gramajını görsel ipuçlarından (tabak boyutu vb.) tahmin et ve besin değerlerini hesapla. Türk mutfağını iyi bil. Yalnızca şu JSON'u döndür, başka metin yazma:
+{"items":[{"name":"Türkçe yemek adı","grams":150,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium_mg":0}],"note":"kısa Türkçe not (isteğe bağlı)"}
+Değerler o porsiyonun TOPLAMI olsun (100 g başına değil). Yiyecek yoksa items boş dizi olsun.`;
+async function geminiAnalyze(dataUrl) {
+  const model = (S.profile.geminiModel || 'gemini-2.5-flash').trim();
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': S.profile.geminiKey },
+    body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: dataUrl.split(',')[1] } }, { text: AI_PROMPT }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) { if (res.status === 429) throw new Error('Ücretsiz kullanım limiti doldu. Biraz bekleyip tekrar dene (günlük limit gece yarısı Pasifik saatiyle sıfırlanır).'); if (res.status === 400 || res.status === 403) throw new Error((j.error?.message || 'Anahtar geçersiz') + ' — Profil → AI ayarlarından anahtarı kontrol et.'); if (res.status === 404) throw new Error(`"${model}" modeli bulunamadı. Profil → AI ayarlarından başka bir model seç.`); throw new Error(j.error?.message || res.status); }
+  const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''); const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('Yanıt çözümlenemedi, tekrar dene');
   return JSON.parse(m[0]);
 }
 function addAi() {
@@ -634,6 +652,7 @@ function renderProfile() {
   const cur = periodStats(periodRange(m, 0)), prev = periodStats(prevSamePoint(m));
   const N = m === 'week' ? 8 : 6, hist = Array.from({ length: N }, (_, i) => { const r = periodRange(m, i - N + 1); return { r, s: periodStats(r) }; });
 
+  h += weightCard();
   const warns = volumeWarnings();
   h += `<div class="card"><h3>⚠️ Antrenman hacmi kontrolü</h3>${warns.length ? warns.map(w => `<div class="warn">${w}</div>`).join('') : `<div class="okbox">✅ Hacim düşüşü yok. İlerleme yolunda!</div>`}</div>`;
 
@@ -655,13 +674,13 @@ function renderProfile() {
   <div style="margin-top:12px">${barChart(days.map(k => fd[k]?.hours != null && !fd[k].ongoing ? Math.round(fd[k].hours * 10) / 10 : 0), days.map((k, i) => nd === 7 ? DN[wdx(parseKey(k))] : (i % 5 === 0 ? parseKey(k).getDate() : '')), { target: fastGoalH(), values: nd === 7, fmtv: v => fmt(v, 0) + 'H', color: v => v >= fastGoalH() - .25 ? 'var(--orange)' : '#7a4a2a', h: 140 })}</div></div>`;
 
   h += `<div class="card"><h3>⚙️ Ayarlar ve veri</h3>
-  <div class="item tap" data-act="aiSettings"><div class="grow"><div class="name">✨ AI fotoğraf analizi</div><div class="small muted">${p.apiKey ? 'Anahtar kayıtlı · ' + esc(p.aiModel) : 'API anahtarı girilmedi'}</div></div><span>›</span></div>
+  <div class="item tap" data-act="aiSettings"><div class="grow"><div class="name">✨ AI fotoğraf analizi</div><div class="small muted">${aiKey() ? (p.aiProvider === 'claude' ? 'Claude · ' + esc(p.aiModel) : 'Gemini (ücretsiz) · ' + esc(p.geminiModel)) : 'API anahtarı girilmedi'}</div></div><span>›</span></div>
   <div class="item tap" data-act="askNotify"><div class="grow"><div class="name">🔔 Bildirimler</div><div class="small muted">${S.fasting.notify && 'Notification' in window && Notification.permission === 'granted' ? 'Açık' : 'Kapalı'}</div></div><span>›</span></div>
   <div class="item tap" data-act="seedDemo"><div class="grow"><div class="name">🧪 Demo veri yükle</div><div class="small muted">Test için son 6 haftalık örnek kayıt ekler</div></div><span>›</span></div>
   <div class="item tap" data-act="exportData"><div class="grow"><div class="name">⬇️ Verileri dışa aktar</div><div class="small muted">JSON yedeği indir</div></div><span>›</span></div>
   <div class="item tap" data-act="importData"><div class="grow"><div class="name">⬆️ Yedekten yükle</div></div><span>›</span></div>
   <div class="item tap" data-act="resetData"><div class="grow"><div class="name" style="color:var(--red)">🗑️ Tüm verileri sil</div></div><span>›</span></div>
-  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. fitgoko v0.1</div></div>`;
+  <div class="tiny muted" style="margin-top:8px">Veriler şimdilik sadece bu cihazın tarayıcısında saklanıyor. fitgoko v0.2</div></div>`;
   return h;
 }
 function editProfile() {
@@ -674,10 +693,70 @@ function editProfile() {
   <button class="btn pri block" style="margin-top:14px" data-act="saveProfile">Kaydet</button>`);
 }
 function aiSettings() {
-  openSheet(`<h3>✨ AI fotoğraf analizi</h3><p class="small muted">Fotoğraftan kalori tahmini Claude modeliyle yapılır. Anahtar yalnızca bu tarayıcıda saklanır.</p>
-  <label>Anthropic API anahtarı</label><input id="ak" value="${esc(S.profile.apiKey)}" placeholder="sk-ant-..." autocomplete="off">
-  <label>Model</label><select id="am">${[['claude-sonnet-5-5', 'Claude Sonnet 5.5 (önerilen)'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (hızlı, ucuz)'], ['claude-opus-5-5', 'Claude Opus 5.5 (en doğru)']].map(([v, n]) => `<option value="${v}" ${S.profile.aiModel === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
-  <button class="btn pri block" style="margin-top:14px" data-act="saveKey">Kaydet</button>`);
+  const p = S.profile, g = p.aiProvider !== 'claude';
+  openSheet(`<h3>✨ AI fotoğraf analizi</h3>
+  <div class="seg"><button class="${g ? 'on' : ''}" data-act="aiProv" data-v="gemini">Google Gemini · ücretsiz</button><button class="${!g ? 'on' : ''}" data-act="aiProv" data-v="claude">Claude · ücretli</button></div>
+  ${g ? `<p class="small muted">Ücretsiz anahtar almak için: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--lime)">aistudio.google.com/apikey</a> → Google hesabınla gir → "Create API key". Kart bilgisi istemez. Ücretsiz katmanda günlük istek sınırı var ve gönderilen fotoğraflar Google tarafından modellerini geliştirmek için kullanılabilir.</p>
+  <label>Gemini API anahtarı</label><input id="gk" value="${esc(p.geminiKey)}" placeholder="AIza..." autocomplete="off">
+  <label>Model</label><input id="gm" value="${esc(p.geminiModel)}" list="gml"><datalist id="gml"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"></datalist>
+  <div class="tiny muted" style="margin-top:4px">Varsayılan gemini-2.5-flash. Limit dolarsa gemini-2.5-flash-lite dene.</div>`
+  : `<p class="small muted">Anthropic hesabında kredi gerektirir: console.anthropic.com → API Keys.</p>
+  <label>Anthropic API anahtarı</label><input id="ak" value="${esc(p.apiKey)}" placeholder="sk-ant-..." autocomplete="off">
+  <label>Model</label><select id="am">${[['claude-sonnet-5-5', 'Claude Sonnet 5.5'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (daha ucuz)'], ['claude-opus-5-5', 'Claude Opus 5.5']].map(([v, n]) => `<option value="${v}" ${p.aiModel === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
+  <p class="tiny muted">Anahtar yalnızca bu tarayıcıda saklanır; istekler doğrudan Google'a ya da Anthropic'e gider.</p>
+  <button class="btn pri block" style="margin-top:8px" data-act="saveKey">${UI.afterKey ? 'Kaydet ve fotoğrafa geç' : 'Kaydet'}</button>`);
+}
+function readAiForm() { if ($('#gk')) { S.profile.geminiKey = $('#gk').value.trim(); S.profile.geminiModel = $('#gm').value.trim() || 'gemini-2.5-flash'; } if ($('#ak')) { S.profile.apiKey = $('#ak').value.trim(); S.profile.aiModel = $('#am').value; } }
+
+/* ---------- barkod ---------- */
+async function barcodeSheet() {
+  openSheet(`<h3>▥ Barkod okut</h3><div style="position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3"><video id="bv" playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:12%;right:12%;top:42%;height:16%;border:2px solid var(--lime);border-radius:10px"></div></div>
+  <div class="small muted" id="bst" style="margin:8px 0">Kamera açılıyor…</div>
+  <label>Ya da barkod numarasını yaz</label><div class="row"><input id="bc" inputmode="numeric" placeholder="8690000000000"><button class="btn pri" style="flex:none" data-act="barcodeGo">Bul</button></div>`);
+  const st = m => { const e = $('#bst'); if (e) e.textContent = m; };
+  try {
+    const v = $('#bv');
+    if ('BarcodeDetector' in window) {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      UI.bstream = stream; if (!$('#bv')) return stopBarcode(); v.srcObject = stream; await v.play(); st('Barkodu çerçeveye hizala');
+      const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+      const loop = async () => { if (!UI.bstream || !$('#bv')) return; try { const r = await det.detect(v); if (r.length) return barcodeFound(r[0].rawValue); } catch (e) { } setTimeout(loop, 250); }; loop();
+    } else {
+      st('Barkod okuyucu yükleniyor…');
+      if (!window.ZXing) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      if (!$('#bv')) return;
+      const reader = new ZXing.BrowserMultiFormatReader(); UI.zx = reader;
+      await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, r => r && barcodeFound(r.getText()));
+      st('Barkodu çerçeveye hizala');
+    }
+  } catch (e) { st('Kamera açılamadı. Barkod numarasını elle yazabilirsin.'); }
+}
+function stopBarcode() { try { UI.zx?.reset(); } catch (e) { } UI.zx = null; UI.bstream?.getTracks().forEach(t => t.stop()); UI.bstream = null; }
+async function barcodeFound(code) {
+  if (UI.bbusy) return; UI.bbusy = true; stopBarcode(); navigator.vibrate?.(80);
+  const st = $('#bst'); if (st) st.textContent = `Barkod: ${code} — ürün aranıyor…`;
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_tr,brands,nutriments,serving_quantity`);
+    const j = await r.json(); const p = j.product, nm = p?.nutriments;
+    if (!p || !nm || nm['energy-kcal_100g'] == null) { if ($('#bst')) $('#bst').innerHTML = `Ürün bulunamadı (${esc(code)}). <b>Manuel</b> ekleyebilirsin.`; return; }
+    portionSheet({ name: (p.product_name_tr || p.product_name || 'Ürün') + (p.brands ? ` (${p.brands.split(',')[0]})` : ''), portion: +p.serving_quantity || 100,
+      per: { kcal: +nm['energy-kcal_100g'] || 0, p: +nm.proteins_100g || 0, c: +nm.carbohydrates_100g || 0, f: +nm.fat_100g || 0, fib: +nm.fiber_100g || 0, sug: +nm.sugars_100g || 0, na: (+nm.sodium_100g || 0) * 1000 } });
+  } catch (e) { if ($('#bst')) $('#bst').textContent = 'Bağlantı hatası, tekrar dene.'; }
+  finally { UI.bbusy = false; }
+}
+
+/* ---------- kilo ---------- */
+const weightList = () => Object.entries(S.weights).sort((a, b) => a[0].localeCompare(b[0]));
+function weightCard() {
+  const L = weightList(), last = L[L.length - 1], first = L[0], wk = L.filter(([k]) => k >= dkey(addDays(new Date(), -7)));
+  let h = `<div class="card"><div class="card-h"><h3>⚖️ Kilo takibi</h3><button class="btn sm pri" data-act="weightAdd">+ Kilo gir</button></div>`;
+  if (!L.length) return h + `<div class="small muted">Henüz kilo kaydı yok. Haftada birkaç kez, sabah aç karnına tartılman en doğru sonucu verir.</div></div>`;
+  const diff = last[1] - first[1], wdiff = wk.length > 1 ? wk[wk.length - 1][1] - wk[0][1] : null;
+  h += `<div class="grid3"><div class="stat"><div class="v">${fmt(last[1], 1)}</div><div class="l">Güncel (kg)</div></div><div class="stat"><div class="v" style="color:${diff <= 0 ? 'var(--green)' : 'var(--orange)'}">${diff > 0 ? '+' : ''}${fmt(diff, 1)}</div><div class="l">Toplam değişim</div></div><div class="stat"><div class="v">${wdiff == null ? '—' : (wdiff > 0 ? '+' : '') + fmt(wdiff, 1)}</div><div class="l">Son 7 gün</div></div></div>`;
+  const R = L.slice(-30);
+  if (R.length > 1) h += `<div style="margin-top:12px">${lineChart([{ name: 'Kilo', color: 'var(--lime)', values: R.map(x => x[1]) }], R.map(([k]) => { const d = parseKey(k); return `${d.getDate()}/${d.getMonth() + 1}`; }))}</div>`;
+  h += `<div class="tiny muted" style="margin-top:6px">Son girilen kilo profilindeki kiloyu ve kalori hedefini otomatik günceller.</div>`;
+  return h + `<div style="margin-top:8px">${L.slice(-5).reverse().map(([k, v]) => `<div class="item"><div class="grow">${prettyDate(k)}</div><div class="k">${fmt(v, 1)} kg</div><button class="iconbtn" data-act="weightDel" data-k="${k}">✕</button></div>`).join('')}</div></div>`;
 }
 
 /* ---------- demo veri ---------- */
@@ -699,6 +778,8 @@ function seedDemo() {
       menu.forEach(([h, m, n, g]) => { const r = F(n); if (r) S.foods[k].push({ id: uid(), name: n, per: perFromRow(r), grams: Math.round(g * 1.45 * (.85 + Math.random() * .3)), ts: at(h, m), meal: guessMeal(h) }); });
       if (d % 5 === 0) { const r = F('Ceviz'); S.foods[k].push({ id: uid(), name: 'Ceviz', per: perFromRow(r), grams: 30, ts: at(20, 40), meal: 'ara' }); }
     }
+    if (d % 3 === 0) S.weights[k] = Math.round((84 - (42 - d) * 0.07 + (Math.random() - .5) * .6) * 10) / 10;
+    S.water[k] = 250 * (6 + Math.floor(Math.random() * 6));
     const tpl = S.templates.find(t => t.days.includes(wd));
     if (tpl && Math.random() > .12) {
       const week = Math.floor((42 - d) / 7), dip = week === 4;
@@ -707,13 +788,14 @@ function seedDemo() {
         cardio: Math.random() > .5 ? [{ exId: ['treadmill', 'inclinewalk', 'bike'][d % 3], min: 15 + (d % 3) * 5 }] : [] });
     }
   }
+  const lw = weightList().slice(-1)[0]; if (lw) S.profile.weight = lw[1];
   save(); render(); toast('Demo veriler eklendi ✓');
 }
 
 /* ================= OLAYLAR ================= */
 const A = {
   tab: el => { UI.tab = el.dataset.tab; render(); scrollTo(0, 0); },
-  closeSheet: () => { closeSheet(); render(); }, closeSheet2,
+  closeSheet: () => { stopBarcode(); UI.afterKey = false; closeSheet(); render(); }, closeSheet2,
   dayShift: el => { UI.date = dkey(addDays(parseKey(UI.date), +el.dataset.d)); const d = parseKey(UI.date); UI.calMonth = dkey(new Date(d.getFullYear(), d.getMonth(), 1)); render(); },
   pickDay: el => { UI.date = el.dataset.k; render(); scrollTo({ top: 0, behavior: 'smooth' }); },
   calNav: el => { UI.calMonth = shiftMonth(UI.calMonth, +el.dataset.d); render(); },
@@ -730,7 +812,14 @@ const A = {
   editFood: el => { for (const k in S.foods) { const e = S.foods[k].find(x => x.id === el.dataset.id); if (e) return portionSheet({ name: e.name, per: e.per, portion: e.grams, ai: e.ai }, e); } },
   delFood: el => { removeFood(el.dataset.id); save(); closeSheet(); render(); toast('Silindi'); },
   pickPhoto: () => $('#pf').click(),
-  saveKey: () => { S.profile.apiKey = $('#ak').value.trim(); if ($('#am')) S.profile.aiModel = $('#am').value; save(); toast('Kaydedildi'); if (UI.tab === 'food' && S.profile.apiKey && !$('#am')) photoFood(); else { closeSheet(); render(); } },
+  saveKey: () => { readAiForm(); save(); toast('Kaydedildi'); const go = UI.afterKey && aiKey(); UI.afterKey = false; if (go) photoFood(); else { closeSheet(); render(); } },
+  aiProv: el => { readAiForm(); S.profile.aiProvider = el.dataset.v; save(); aiSettings(); },
+  barcode: barcodeSheet, barcodeGo: () => { const c = $('#bc').value.replace(/\D/g, ''); if (c.length < 6) return toast('Geçerli barkod gir'); barcodeFound(c); },
+  water: el => { const k = UI.date; S.water[k] = Math.max(0, (S.water[k] || 0) + +el.dataset.d); save(); render(); },
+  waterSet: el => { const k = UI.date, n = +el.dataset.n; S.water[k] = (S.water[k] || 0) === n * 250 ? (n - 1) * 250 : n * 250; save(); render(); },
+  weightAdd: () => openSheet(`<h3>⚖️ Kilo gir</h3><div class="grid2"><div><label>Tarih</label><input id="wd" type="date" value="${dkey()}"></div><div><label>Kilo (kg)</label><input id="wv" type="number" step="0.1" inputmode="decimal" value="${weightList().slice(-1)[0]?.[1] ?? S.profile.weight}"></div></div><button class="btn pri block" style="margin-top:14px" data-act="weightSave">Kaydet</button>`),
+  weightSave: () => { const v = +$('#wv').value, k = $('#wd').value; if (!v || !k) return toast('Kilo gir'); S.weights[k] = v; S.profile.weight = weightList().slice(-1)[0][1]; save(); closeSheet(); render(); toast('Kilo kaydedildi'); },
+  weightDel: el => { delete S.weights[el.dataset.k]; const l = weightList().slice(-1)[0]; if (l) S.profile.weight = l[1]; save(); render(); },
   // oruç
   mealAdd: () => { UI.tab = 'food'; UI.date = dkey(); render(); openAddFood(); },
   mealPhoto: () => { UI.tab = 'food'; UI.date = dkey(); render(); photoFood(); },
@@ -778,7 +867,7 @@ const A = {
   // profil
   report: el => { UI.report = el.dataset.v; render(); },
   editProfile, aiSettings,
-  saveProfile: () => { ['name', 'sex', 'age', 'height', 'weight', 'goal', 'activity', 'proteinPerKg', 'kcalTarget'].forEach(k => { const v = $('#p_' + k).value; S.profile[k] = ['name', 'sex', 'goal', 'kcalTarget'].includes(k) ? v : +v; }); save(); closeSheet(); render(); toast('Profil kaydedildi'); },
+  saveProfile: () => { ['name', 'sex', 'age', 'height', 'weight', 'goal', 'activity', 'proteinPerKg', 'kcalTarget'].forEach(k => { const v = $('#p_' + k).value; S.profile[k] = ['name', 'sex', 'goal', 'kcalTarget'].includes(k) ? v : +v; }); const lw = weightList().slice(-1)[0]; if (!lw || lw[1] !== S.profile.weight) S.weights[dkey()] = S.profile.weight; save(); closeSheet(); render(); toast('Profil kaydedildi'); },
   seedDemo,
   exportData: () => { const b = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `fitgoko-yedek-${dkey()}.json`; a.click(); },
   importData: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => { try { const d = JSON.parse(await i.files[0].text()); if (!d.profile) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); S = load(); render(); toast('Yedek yüklendi'); } catch (e) { toast('Geçersiz dosya'); } }; i.click(); },
