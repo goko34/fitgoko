@@ -38,7 +38,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'fitgoko v0.2.3';
+const APP_V = 'fitgoko v0.2.4';
 let S = load();
 try { UI_GUSED = localStorage.getItem('fg_gused'); } catch (e) { }
 if (/^gemini-2\.5/.test(S.profile.geminiModel || '')) S.profile.geminiModel = 'auto';
@@ -303,6 +303,7 @@ async function handlePhoto(file) {
     const r = await aiAnalyze(data); UI.aiItems = (r.items || []).map(it => ({ name: it.name, grams: +it.grams || 100, kcal: +it.kcal || 0, p: +it.protein || 0, c: +it.carbs || 0, f: +it.fat || 0, fib: +it.fiber || 0, sug: +it.sugar || 0, na: +it.sodium_mg || 0, on: true }));
     let h = `<img class="preview" src="${data}">`;
     if (r.note) h += `<div class="small muted" style="margin-bottom:8px">💬 ${esc(r.note)}</div>`;
+    if (r._meta) h += `<div class="tiny muted" style="margin-bottom:6px">✨ ${esc(r._meta)}</div>`;
     if (!UI.aiItems.length) h += '<div class="muted">Yemek tespit edilemedi. Daha net bir fotoğraf dene.</div>';
     UI.aiItems.forEach((it, i) => h += `<div class="item"><input type="checkbox" checked data-ai="${i}" class="aion"><div class="grow"><div class="name">${esc(it.name)}</div><div class="small muted">Pro ${fmt(it.p)}g · Karb ${fmt(it.c)}g · Yağ ${fmt(it.f)}g · <b>${fmt(it.kcal)} kcal</b></div></div><input type="number" class="aig" data-ai="${i}" value="${it.grams}" style="width:76px;text-align:center"><span class="small muted">g</span></div>`);
     if (UI.aiItems.length) h += `<div class="small muted" style="margin:6px 0 12px">Gramajı değiştirirsen değerler orantılı güncellenir.</div><button class="btn pri block" data-act="addAi">Seçilenleri ekle</button>`;
@@ -327,6 +328,7 @@ const GAPI = 'https://generativelanguage.googleapis.com/v1beta';
 // Anahtara açık modelleri listele, fotoğraf analizi için en uygun Flash modellerini sırala
 async function geminiModels(force) {
   if (UI.gmodels && !force) return UI.gmodels;
+  if (!force) { try { const c = JSON.parse(localStorage.getItem('fg_gmodels') || 'null'); if (c && Date.now() - c.t < 864e5 && c.k === S.profile.geminiKey.slice(-6)) return (UI.gmodels = c.l); } catch (e) { } }
   let res; try { res = await fetch(`${GAPI}/models?pageSize=1000`, { signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined, headers: { 'x-goog-api-key': S.profile.geminiKey } }); } catch (e) { throw new Error('Google\'a bağlanılamadı (15 sn). İnternetini kontrol edip tekrar dene.'); }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(res.status === 400 || res.status === 403 ? 'API anahtarı geçersiz. Profil → AI ayarlarından kontrol et.' : (j.error?.message || 'Model listesi alınamadı'));
@@ -334,8 +336,10 @@ async function geminiModels(force) {
   const list = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
     .map(m => m.name.replace(/^models\//, ''))
     .filter(n => /^gemini-/.test(n) && /flash/.test(n) && !/(tts|image|audio|live|embedding|thinking|exp|computer|robotics|veo|imagen)/.test(n));
-  const score = n => (n === 'gemini-flash-latest' ? 1000 : 0) + ver(n) * 10 - (/lite/.test(n) ? 3 : 0) - (/preview/.test(n) ? 5 : 0) - (/-\d{3,}$|-\d{2}-\d{4}$/.test(n) ? 1 : 0);
+  // Lite modeller önce: ücretsiz katmanda günlük istek hakkı çok daha yüksek
+  const score = n => (/lite/.test(n) ? 1000 : 0) + (/latest/.test(n) ? 50 : 0) + ver(n) * 10 - (/preview/.test(n) ? 5 : 0) - (/-\d{3,}$|-\d{2}-\d{4}$/.test(n) ? 1 : 0);
   UI.gmodels = [...new Set(list)].sort((a, b) => score(b) - score(a));
+  try { localStorage.setItem('fg_gmodels', JSON.stringify({ t: Date.now(), k: S.profile.geminiKey.slice(-6), l: UI.gmodels })); } catch (e) { }
   return UI.gmodels;
 }
 const aiStatus = m => { const e = $('#aiStatus'); if (e) e.textContent = m; };
@@ -367,21 +371,18 @@ async function geminiAnalyze(dataUrl) {
   try { const all = await geminiModels(); cands = [...new Set(cands.concat(all))]; } catch (e) { if (!cands.length) throw e; }
   if (!cands.length) throw new Error('Anahtarına açık uygun Gemini modeli bulunamadı.');
   if (UI.gUsed && chosen === 'auto') cands = [UI.gUsed, ...cands.filter(x => x !== UI.gUsed)]; // en son çalışanı önce dene
-  // yoğunluğa karşı: ilk 2 güçlü model + en az bir lite model dene
-  const lite = cands.filter(x => /lite/.test(x)), full = cands.filter(x => !/lite/.test(x));
-  const order = [...new Set([...full.slice(0, 2), ...lite.slice(0, 2), ...cands])].slice(0, 5);
+  const order = cands.slice(0, 2); // en fazla 2 istek: kotayı korur
   let lastErr = '', limited = false, busy = false;
   for (let i = 0; i < order.length; i++) {
     const m = order[i];
     let { res, j } = await geminiCall(m, dataUrl);
     const isBusy = r => r.status === 503 || /high demand|overloaded|unavailable|try again later/i.test(j.error?.message || '');
-    if (!res.ok && isBusy(res)) { aiStatus(`${m} yoğun, 3 sn sonra tekrar deneniyor…`); await new Promise(r => setTimeout(r, 3000)); ({ res, j } = await geminiCall(m, dataUrl)); }
     if (!res.ok && isBusy(res)) { busy = true; lastErr = j.error?.message || '503'; aiStatus(`${m} yoğun, başka model deneniyor…`); continue; }
     if (res.ok) {
       if (chosen === 'auto') { UI.gUsed = m; try { localStorage.setItem('fg_gused', m); } catch (e) { } }
       const txt = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''); const mm = txt.match(/\{[\s\S]*\}/);
       if (!mm) { lastErr = 'Yanıt çözümlenemedi'; continue; }
-      return JSON.parse(mm[0]);
+      const out = JSON.parse(mm[0]); const tk = j.usageMetadata?.totalTokenCount; out._meta = m + (tk ? ` · ${fmt(tk)} token` : ''); return out;
     }
     lastErr = j.error?.message || String(res.status);
     if (res.status === 429) { limited = true; continue; }
@@ -761,7 +762,7 @@ function aiSettings() {
   ${g ? `<p class="small muted">Ücretsiz anahtar almak için: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--lime)">aistudio.google.com/apikey</a> → Google hesabınla gir → "Create API key". Kart bilgisi istemez. Ücretsiz katmanda günlük istek sınırı var ve gönderilen fotoğraflar Google tarafından modellerini geliştirmek için kullanılabilir.</p>
   <label>Gemini API anahtarı</label><input id="gk" value="${esc(p.geminiKey)}" placeholder="AIza..." autocomplete="off">
   <label>Model</label><div class="row"><select id="gm">${['auto', ...(UI.gmodels || []), ...(p.geminiModel !== 'auto' && !(UI.gmodels || []).includes(p.geminiModel) ? [p.geminiModel] : [])].map(m => `<option value="${esc(m)}" ${p.geminiModel === m ? 'selected' : ''}>${m === 'auto' ? 'Otomatik (önerilen)' : esc(m)}</option>`).join('')}</select><button class="btn sm" style="flex:none" data-act="gList">Modelleri yükle</button></div>
-  <div class="tiny muted" style="margin-top:4px" id="gmi">Otomatik: anahtarına açık en güncel Flash modelini bulur; biri çalışmazsa sıradakini dener.${UI.gUsed ? ' Son kullanılan: ' + esc(UI.gUsed) : ''}</div>`
+  <div class="tiny muted" style="margin-top:4px" id="gmi">Otomatik: günlük hakkı en yüksek Flash-Lite modelini kullanır; o çalışmazsa bir model daha dener (fotoğraf başına en fazla 2 istek).${UI.gUsed ? ' Son kullanılan: ' + esc(UI.gUsed) : ''}</div>`
   : `<p class="small muted">Anthropic hesabında kredi gerektirir: console.anthropic.com → API Keys.</p>
   <label>Anthropic API anahtarı</label><input id="ak" value="${esc(p.apiKey)}" placeholder="sk-ant-..." autocomplete="off">
   <label>Model</label><select id="am">${[['claude-sonnet-5-5', 'Claude Sonnet 5.5'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (daha ucuz)'], ['claude-opus-5-5', 'Claude Opus 5.5']].map(([v, n]) => `<option value="${v}" ${p.aiModel === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
