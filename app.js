@@ -75,7 +75,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'Fit Gragas v0.3.3';
+const APP_V = 'Fit Gragas v0.3.4';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
@@ -861,7 +861,7 @@ function onboarding(step) {
   if (step === 1) h = `<div class="ob">${steps}<h1>Seni tanıyalım</h1><p class="lead">Günlük kalori ve makro hedeflerini bunlarla hesaplıyoruz.</p>
     <label>Adın</label><input id="ob_name" value="${esc(d.name)}" placeholder="Örn. Gökhan" autocomplete="given-name">
     <label>Cinsiyet</label><div class="seg" style="margin:0"><button class="${d.sex === 'm' ? 'on' : ''}" data-act="obPick" data-f="sex" data-v="m">Erkek</button><button class="${d.sex === 'f' ? 'on' : ''}" data-act="obPick" data-f="sex" data-v="f">Kadın</button></div>
-    <div class="grid3"><div><label>Yaş</label><input id="ob_age" type="number" inputmode="numeric" value="${d.age}"></div><div><label>Boy (cm)</label><input id="ob_height" type="number" inputmode="numeric" value="${d.height}"></div><div><label>Kilo (kg)</label><input id="ob_weight" type="number" inputmode="decimal" step="0.1" value="${d.weight}"></div></div>
+    <div class="grid3"><div><label>Yaş</label><input id="ob_age" type="number" inputmode="numeric" value="${d.age}"></div><div><label>Boy (cm)</label><input id="ob_height" type="number" inputmode="numeric" max="200" value="${d.height}"></div><div><label>Kilo (kg)</label><input id="ob_weight" type="number" inputmode="decimal" step="0.1" max="150" value="${d.weight}"></div></div>
     <div class="foot"><button class="btn pri block" data-act="obGo" data-s="2">Devam</button>${back}</div></div>`;
   if (step === 2) h = `<div class="ob">${steps}<h1>Hedefin ne?</h1><p class="lead">Kalori hedefin buna göre ayarlanır, sonra değiştirebilirsin.</p>
     ${opt('goal', 'cut', '🔥', 'Yağ yakmak', 'Günlük ~450 kcal açık')}${opt('goal', 'maintain', '⚖️', 'Formu korumak', 'Harcadığın kadar ye')}${opt('goal', 'bulk', '💪', 'Kas kazanmak', 'Günlük ~300 kcal fazla')}
@@ -879,6 +879,13 @@ function onboarding(step) {
     <div class="foot"><button class="btn pri block" data-act="obFinish">Hadi başlayalım</button>${back}</div></div>`;
   }
   openSheet(h, true);
+}
+const MAX_KG = 150, MAX_CM = 200;
+// kilo/boy sınırı: aşılırsa uyarı verip false döner
+function bodyOk(kg, cm) {
+  if (kg > MAX_KG) { toast('Yuh, Gragas mısın? 😄 En fazla 150 kg girebilirsin'); return false; }
+  if (cm > MAX_CM) { toast('Boy en fazla 200 cm olabilir'); return false; }
+  return true;
 }
 function obRead() {
   const d = UI.ob.d;
@@ -1006,7 +1013,7 @@ function seedDemo() {
 const A = {
   goToday: () => { UI.date = dkey(); const d = new Date(); UI.calMonth = dkey(new Date(d.getFullYear(), d.getMonth(), 1)); render(); },
   openSettings, themeCycle: () => { const o = ['auto', 'light', 'dark'], c = S.profile.theme || 'auto'; S.profile.theme = o[(o.indexOf(c) + 1) % 3]; save(); applyTheme(); const inSheet = !$('#sheet').classList.contains('hidden'); render(); if (inSheet) openSettings(); toast({ auto: 'Tema: sistem', light: 'Tema: açık', dark: 'Tema: koyu' }[S.profile.theme]); },
-  obGo: el => { obRead(); const s = +el.dataset.s; if (s === 2 && !(UI.ob.d.weight > 25 && UI.ob.d.height > 100 && UI.ob.d.age > 9)) return toast('Yaş, boy ve kiloyu kontrol et'); onboarding(s); },
+  obGo: el => { obRead(); const s = +el.dataset.s; if (s === 2 && !bodyOk(UI.ob.d.weight, UI.ob.d.height)) return; if (s === 2 && !(UI.ob.d.weight > 25 && UI.ob.d.height > 100 && UI.ob.d.age > 9)) return toast('Yaş, boy ve kiloyu kontrol et'); onboarding(s); },
   obPick: el => { obRead(); UI.ob.d[el.dataset.f] = el.dataset.v; onboarding(UI.ob.step); },
   obFinish: () => { obApply(true); UI.ob = null; closeSheet(); UI.tab = 'food'; UI.animate = true; render(); toast('Hoş geldin! Hedeflerin hazır'); },
   obDemo: () => { S.profile.onboarded = true; save(); closeSheet(); seedDemo.ok = true; seedDemo(); seedDemo.ok = false; UI.animate = true; render(); },
@@ -1038,7 +1045,7 @@ const A = {
   water: el => { const k = UI.date; S.water[k] = Math.max(0, (S.water[k] || 0) + +el.dataset.d); save(); render(); },
   waterSet: el => { const k = UI.date, n = +el.dataset.n; S.water[k] = (S.water[k] || 0) === n * 250 ? (n - 1) * 250 : n * 250; save(); render(); },
   weightAdd: () => openSheet(`<h3>⚖️ Kilo gir</h3><div class="grid2"><div><label>Tarih</label><input id="wd" type="date" value="${dkey()}"></div><div><label>Kilo (kg)</label><input id="wv" type="number" step="0.1" inputmode="decimal" value="${weightList().slice(-1)[0]?.[1] ?? S.profile.weight}"></div></div><button class="btn pri block" style="margin-top:14px" data-act="weightSave">Kaydet</button>`),
-  weightSave: () => { const v = +$('#wv').value, k = $('#wd').value; if (!v || !k) return toast('Kilo gir'); S.weights[k] = v; S.profile.weight = weightList().slice(-1)[0][1]; save(); closeSheet(); render(); toast('Kilo kaydedildi'); },
+  weightSave: () => { const v = +$('#wv').value, k = $('#wd').value; if (!v || !k) return toast('Kilo gir'); if (!bodyOk(v, 0)) return; S.weights[k] = v; S.profile.weight = weightList().slice(-1)[0][1]; save(); closeSheet(); render(); toast('Kilo kaydedildi'); },
   weightDel: el => { delete S.weights[el.dataset.k]; const l = weightList().slice(-1)[0]; if (l) S.profile.weight = l[1]; save(); render(); },
   // oruç
   mealAdd: () => { UI.tab = 'food'; UI.date = dkey(); render(); openAddFood(); },
@@ -1087,7 +1094,7 @@ const A = {
   // profil
   report: el => { UI.report = el.dataset.v; render(); },
   editProfile, aiSettings,
-  saveProfile: () => { ['name', 'sex', 'age', 'height', 'weight', 'goal', 'activity', 'proteinPerKg', 'kcalTarget'].forEach(k => { const v = $('#p_' + k).value; S.profile[k] = ['name', 'sex', 'goal', 'kcalTarget'].includes(k) ? v : +v; }); const lw = weightList().slice(-1)[0]; if (!lw || lw[1] !== S.profile.weight) S.weights[dkey()] = S.profile.weight; save(); closeSheet(); render(); toast('Profil kaydedildi'); },
+  saveProfile: () => { if (!bodyOk(+$('#p_weight').value, +$('#p_height').value)) return; ['name', 'sex', 'age', 'height', 'weight', 'goal', 'activity', 'proteinPerKg', 'kcalTarget'].forEach(k => { const v = $('#p_' + k).value; S.profile[k] = ['name', 'sex', 'goal', 'kcalTarget'].includes(k) ? v : +v; }); const lw = weightList().slice(-1)[0]; if (!lw || lw[1] !== S.profile.weight) S.weights[dkey()] = S.profile.weight; save(); closeSheet(); render(); toast('Profil kaydedildi'); },
   seedDemo,
   exportData: () => { const b = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `fitgoko-yedek-${dkey()}.json`; a.click(); },
   importData: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => { try { const d = JSON.parse(await i.files[0].text()); if (!d.profile) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); S = load(); render(); toast('Yedek yüklendi'); } catch (e) { toast('Geçersiz dosya'); } }; i.click(); },
