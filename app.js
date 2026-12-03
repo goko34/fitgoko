@@ -76,7 +76,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'Fit Gragas v0.4.2';
+const APP_V = 'Fit Gragas v0.4.3';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
@@ -338,19 +338,31 @@ async function getJSON(url, ms = 9000) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 UI.offCache = new Map();
-async function offSearchRaw(q) {
-  // 1) Search-a-licious: Open Food Facts'in yeni, hızlı arama servisi
-  try {
-    const j = await getJSON(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=40&langs=tr,en&fields=${OFF_FIELDS},countries_tags`, 8000);
-    if (Array.isArray(j.hits)) return j.hits;
-  } catch (e) { }
-  // 2) Eski servis (dakikada ~10 arama sınırı var): tek istek, 1 kez tekrar dene
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=40&fields=${OFF_FIELDS},countries_tags`;
+const offUsable = arr => (arr || []).filter(p => (p.product_name || p.product_name_tr) && p.nutriments && p.nutriments['energy-kcal_100g'] != null);
+// eski arama servisi: hata verirse 1,5 sn bekleyip bir kez daha dener
+async function cgiSearch(url) {
   for (let i = 0; i < 2; i++) {
     try { const j = await getJSON(url, 12000); return j.products || []; }
-    catch (e) { if (i === 0) { if ($('#fres')) $('#fres').innerHTML = '<div class="spinner"></div><div class="small muted" style="text-align:center">Sunucu yavaş, tekrar deneniyor…</div>'; await sleep(1500); } }
+    catch (e) { if (i === 0) { if ($('#fres')) $('#fres').innerHTML = '<div class="spinner"></div><div class="small muted" style="text-align:center">Sunucu yavaş, tekrar deneniyor…</div>'; await sleep(1500); } else throw e; }
   }
-  throw new Error('net');
+}
+async function offSearchRaw(q) {
+  const base = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=30&fields=${OFF_FIELDS},countries_tags`;
+  let tr = [], w = [], fails = 0;
+  // 1) Türkiye'de satılan ürünler (çoğu arama için tek istek yeter)
+  try { tr = await cgiSearch(base + '&tagtype_0=countries&tag_contains_0=contains&tag_0=turkey'); } catch (e) { fails++; }
+  if (offUsable(tr).length >= 5) return tr;
+  // 2) azsa dünya geneli
+  try { w = await cgiSearch(base); } catch (e) { fails++; }
+  const all = [...tr, ...w];
+  if (offUsable(all).length) return all;
+  // 3) son çare: yeni arama servisi (sadece kullanılabilir sonuç varsa)
+  try {
+    const j = await getJSON(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=tr,en`, 6000);
+    if (offUsable(j.hits).length) return j.hits;
+  } catch (e) { }
+  if (fails === 2) throw new Error('net');
+  return all;
 }
 async function offSearch() {
   const q = $('#fq')?.value.trim(); if (!q) return toast('Önce arama kelimesi yaz');
