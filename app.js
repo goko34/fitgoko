@@ -57,9 +57,8 @@ const ICONS = {
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
-/*const LOGO = '<svg class="logo" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9f53a"/><stop offset="1" stop-color="#12b76a"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="#11151a"/><path d="M46.5 21.5A17 17 0 1 0 49 34H34" fill="none" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="15.5" r="4.2" fill="#ff8a3d"/></svg>';
-*/
-const LOGO = '<img class ="logo" src="gragas_splash_tile_0.png alt="logo">';
+const LOGO = '<svg class="logo" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9f53a"/><stop offset="1" stop-color="#12b76a"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="#11151a"/><path d="M46.5 21.5A17 17 0 1 0 49 34H34" fill="none" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="15.5" r="4.2" fill="#ff8a3d"/></svg>';
+
 /* ================= durum ================= */
 const KEY = 'fitgoko.v1';
 const defaults = () => ({
@@ -76,7 +75,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'Fit Gragas v0.3.1';
+const APP_V = 'Fit Gragas v0.3.3';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
