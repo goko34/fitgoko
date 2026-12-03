@@ -54,6 +54,7 @@ const ICONS = {
   scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   list: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
+  flash: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
@@ -75,7 +76,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'Fit Gragas v0.3.7';
+const APP_V = 'Fit Gragas v0.4';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
@@ -291,7 +292,7 @@ function renderFood() {
   if (!groups.length) h += `<div class="card hero-empty"><div class="e">${ic('utensils', 'lg')}</div><b>Henüz öğün yok</b>Fotoğraf çek, barkod okut ya da yemek ara.</div>`;
   groups.forEach((m, i) => {
     h += `<div class="meal"><div class="mh"><span class="no">${i + 1}</span><div style="flex:1"><b>${i + 1}. öğün</b> <span class="small muted">${timeStr(m.start)}</span> ${m.off ? '<span class="badge">program dışı</span>' : ''}</div><b>${fmt(m.kcal)} <span class="small muted" style="font-weight:600">kcal</span></b></div>`;
-    m.items.filter(x => x.e).forEach(({ e }) => { const n = nut(e); h += `<div class="item tap" data-act="editFood" data-id="${e.id}"><div class="grow"><div class="name">${e.ai ? '<span style="color:var(--accent)">' + ic('sparkles', 'sm') + '</span> ' : ''}${esc(e.name)}</div><div class="small muted">${fmt(e.grams)} g · Pro ${fmt(n.p)}g · Karb ${fmt(n.c)}g · Yağ ${fmt(n.f)}g</div></div><div class="k">${fmt(n.kcal)}</div></div>`; });
+    m.items.filter(x => x.e).forEach(({ e }) => { const n = nut(e); h += `<div class="item tap" data-act="editFood" data-id="${e.id}"><div class="grow"><div class="name">${e.hs != null ? `<span class="hdot" title="Sağlık puanı ${e.hs}" style="background:${hsColor(e.hs)}"></span>` : ''}${e.ai ? '<span style="color:var(--accent)">' + ic('sparkles', 'sm') + '</span> ' : ''}${esc(e.name)}</div><div class="small muted">${fmt(e.grams)} g · Pro ${fmt(n.p)}g · Karb ${fmt(n.c)}g · Yağ ${fmt(n.f)}g</div></div><div class="k">${fmt(n.kcal)}</div></div>`; });
     h += `</div>`;
   });
   h += `<div class="sec"><h3>Aylık görünüm</h3></div><div class="card">${monthGrid(UI.calMonth, 'calNav', (dk, d) => {
@@ -330,13 +331,10 @@ async function offSearch() {
   const q = $('#fq')?.value.trim(); if (!q) return toast('Önce arama kelimesi yaz');
   $('#fres').innerHTML = '<div class="spinner"></div>';
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=product_name,brands,nutriments`);
+    const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=${OFF_FIELDS}`);
     const j = await r.json();
-    UI.offResults = (j.products || []).filter(p => p.product_name && p.nutriments && p.nutriments['energy-kcal_100g'] != null).map(p => {
-      const nm = p.nutriments; return { name: p.product_name + (p.brands ? ` (${p.brands.split(',')[0]})` : ''), portion: 100,
-        per: { kcal: +nm['energy-kcal_100g'] || 0, p: +nm.proteins_100g || 0, c: +nm.carbohydrates_100g || 0, f: +nm.fat_100g || 0, fib: +nm.fiber_100g || 0, sug: +nm.sugars_100g || 0, na: (+nm.sodium_100g || 0) * 1000 } };
-    });
-    $('#fres').innerHTML = UI.offResults.length ? UI.offResults.map((p, i) => `<div class="result" data-act="pickFood" data-src="off" data-i="${i}"><span>${esc(p.name)}</span><span class="muted small">${fmt(p.per.kcal)} kcal/100g</span></div>`).join('') : '<div class="muted small">Sonuç bulunamadı.</div>';
+    UI.offResults = (j.products || []).filter(p => (p.product_name || p.product_name_tr) && p.nutriments && p.nutriments['energy-kcal_100g'] != null).map(offToItem);
+    $('#fres').innerHTML = UI.offResults.length ? UI.offResults.map((p, i) => `<div class="result" data-act="pickFood" data-src="off" data-i="${i}"><span><span class="hdot" style="background:${hsColor(p.hs)}"></span>${esc(p.name)}</span><span class="muted small">${fmt(p.per.kcal)} kcal/100g</span></div>`).join('') : '<div class="muted small">Sonuç bulunamadı.</div>';
   } catch (e) { $('#fres').innerHTML = '<div class="muted small">Bağlantı hatası, tekrar dene.</div>'; }
 }
 function portionSheet(item, entry) {
@@ -345,6 +343,7 @@ function portionSheet(item, entry) {
   const baseDate = entry ? new Date(entry.ts) : (UI.date === dkey() ? new Date() : (() => { const d = parseKey(UI.date); d.setHours(13, 0); return d; })());
   UI.portion = { item, entry };
   openSheet(`<h3>${esc(item.name)}</h3><div class="small muted">100 g: ${fmt(item.per.kcal)} kcal · Pro ${fmt(item.per.p, 1)}g · Karb ${fmt(item.per.c, 1)}g · Yağ ${fmt(item.per.f, 1)}g</div>
+   ${item.report ? `<button class="hsum" data-act="repView"><span class="hdot" style="background:${hsColor(item.hs)}"></span>Sağlık puanı <b style="margin-left:4px">${item.hs}/100</b>&nbsp;· ${item.report.grade[0]}${item.report.flags.length ? ` · ${item.report.flags.length} uyarı` : ''}<span style="margin-left:auto">${ic('chevR', 'sm')}</span></button>` : ''}
    <label>Miktar (gram)</label><input id="pg" type="number" inputmode="decimal" value="${g}">
    <div class="row" style="margin-top:8px;flex-wrap:wrap">${[...new Set([item.portion || 100, 50, 100, 150, 200, 250])].map(x => `<button class="chip" data-act="setG" data-g="${x}">${x} g</button>`).join('')}</div>
    <label>Saat</label><input id="pt" type="time" value="${pad(baseDate.getHours())}:${pad(baseDate.getMinutes())}">
@@ -362,7 +361,7 @@ function savePortion() {
   if (!notFuture(base.getTime(), 'Yemek')) return;
   const k = dkey(base);
   if (entry) { removeFood(entry.id); }
-  (S.foods[k] = S.foods[k] || []).push({ id: entry?.id || uid(), name: item.name, per: item.per, grams, ts: base.getTime(), ai: item.ai || entry?.ai });
+  (S.foods[k] = S.foods[k] || []).push({ id: entry?.id || uid(), name: item.name, per: item.per, grams, ts: base.getTime(), ai: item.ai || entry?.ai, hs: item.hs ?? entry?.hs });
   save(); closeSheet(); render(); toast(entry ? 'Güncellendi' : 'Eklendi ✓');
 }
 function removeFood(id) { for (const k in S.foods) { S.foods[k] = S.foods[k].filter(e => e.id !== id); if (!S.foods[k].length) delete S.foods[k]; } }
@@ -957,40 +956,188 @@ function aiSettings() {
 function readAiForm() { if ($('#gk')) { S.profile.geminiKey = $('#gk').value.trim(); S.profile.geminiModel = $('#gm').value || 'auto'; } if ($('#ak')) { S.profile.apiKey = $('#ak').value.trim(); S.profile.aiModel = $('#am').value; } }
 
 /* ---------- barkod ---------- */
+const OFF_FIELDS = 'product_name,product_name_tr,brands,nutriments,serving_quantity,ingredients_text,ingredients_text_tr,additives_tags,nova_group,nutriscore_grade,nutrient_levels,categories_tags';
+// EAN/UPC kontrol basamağı: yanlış okumaları eler
+function eanOk(c) {
+  if (!/^\d+$/.test(c)) return false; if (![8, 12, 13, 14].includes(c.length)) return c.length >= 6;
+  const d = c.split('').map(Number), chk = d.pop(); let s = 0;
+  d.reverse().forEach((n, i) => s += n * (i % 2 === 0 ? 3 : 1));
+  return (10 - s % 10) % 10 === chk;
+}
+async function loadZXing() {
+  if (window.ZXing) return;
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'; s.onload = res; s.onerror = () => rej(new Error('Barkod okuyucu yüklenemedi')); document.head.appendChild(s); });
+}
+// Önce yerleşik BarcodeDetector (Android Chrome), yoksa ZXing (iPhone)
+async function makeDecoder() {
+  if ('BarcodeDetector' in window) {
+    try {
+      const sup = await BarcodeDetector.getSupportedFormats();
+      const fm = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'].filter(f => sup.includes(f));
+      if (fm.length) { const det = new BarcodeDetector({ formats: fm }); return async src => { try { const r = await det.detect(src); return r[0]?.rawValue || null; } catch (e) { return null; } }; }
+    } catch (e) { }
+  }
+  await loadZXing();
+  const Z = window.ZXing, hints = new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E, Z.BarcodeFormat.CODE_128]);
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  const reader = new Z.MultiFormatReader(); reader.setHints(hints);
+  return async canvas => { try { const bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas))); return reader.decode(bmp).getText(); } catch (e) { return null; } };
+}
+// videonun ortasındaki bandı kırpıp canvas'a çiz (daha hızlı ve isabetli)
+function grabFrame(v, cv) {
+  const w = v.videoWidth, h = v.videoHeight; if (!w) return null;
+  const cw = Math.round(w * .86), ch = Math.round(h * .5);
+  cv.width = Math.min(cw, 1280); cv.height = Math.round(cv.width * ch / cw);
+  cv.getContext('2d', { willReadFrequently: true }).drawImage(v, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, cv.width, cv.height);
+  return cv;
+}
 async function barcodeSheet() {
-  openSheet(`<h3>▥ Barkod okut</h3><div style="position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3"><video id="bv" playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:12%;right:12%;top:42%;height:16%;border:2px solid var(--lime);border-radius:10px"></div></div>
-  <div class="small muted" id="bst" style="margin:8px 0">Kamera açılıyor…</div>
-  <label>Ya da barkod numarasını yaz</label><div class="row"><input id="bc" inputmode="numeric" placeholder="8690000000000"><button class="btn pri" style="flex:none" data-act="barcodeGo">Bul</button></div>`);
+  stopBarcode(); UI.bbusy = false; UI.bLast = null; UI.btorch = false;
+  openSheet(`<h3>Barkod okut</h3>
+  <div class="scan" data-act="bFocus"><video id="bv" playsinline muted autoplay></video><div class="scanbox"><span class="scanline"></span></div>
+  <div class="scanctl"><button class="iconbtn hidden" id="bTorch" data-act="bTorch" aria-label="Fener">${ic('flash')}</button><button class="iconbtn hidden" id="bZoom" data-act="bZoom" aria-label="Yakınlaştır">1x</button></div></div>
+  <div class="small muted" id="bst" style="margin:10px 2px">Kamera açılıyor…</div>
+  <div class="tiny muted" style="margin:-4px 2px 10px">İpucu: telefonu 15–20 cm uzakta tut. Bulanıksa ekrana dokun ya da 2x yakınlaştır.</div>
+  <input type="file" id="bpf" accept="image/*" capture="environment" style="display:none">
+  <div class="grid2"><button class="btn" data-act="bPhoto">${ic('camera', 'sm')} Fotoğrafla oku</button><button class="btn" data-act="bManual">${ic('pencil', 'sm')} Numara gir</button></div>
+  <div id="bman" class="hidden" style="margin-top:10px"><div class="row"><input id="bc" inputmode="numeric" placeholder="8690000000000" maxlength="14"><button class="btn pri" style="flex:none" data-act="barcodeGo">Bul</button></div></div>`);
+  $('#bpf').onchange = e => barcodeFromPhoto(e.target.files[0]);
   const st = m => { const e = $('#bst'); if (e) e.textContent = m; };
   try {
-    const v = $('#bv');
-    if ('BarcodeDetector' in window) {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      UI.bstream = stream; if (!$('#bv')) return stopBarcode(); v.srcObject = stream; await v.play(); st('Barkodu çerçeveye hizala');
-      const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
-      const loop = async () => { if (!UI.bstream || !$('#bv')) return; try { const r = await det.detect(v); if (r.length) return barcodeFound(r[0].rawValue); } catch (e) { } setTimeout(loop, 250); }; loop();
-    } else {
-      st('Barkod okuyucu yükleniyor…');
-      if (!window.ZXing) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-      if (!$('#bv')) return;
-      const reader = new ZXing.BrowserMultiFormatReader(); UI.zx = reader;
-      await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, r => r && barcodeFound(r.getText()));
-      st('Barkodu çerçeveye hizala');
-    }
-  } catch (e) { st('Kamera açılamadı. Barkod numarasını elle yazabilirsin.'); }
+    const decode = await makeDecoder(); UI.bdecode = decode;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if (!$('#bv')) { stream.getTracks().forEach(t => t.stop()); return; }
+    UI.bstream = stream; const v = $('#bv'); v.srcObject = stream; await v.play();
+    const track = stream.getVideoTracks()[0]; UI.btrack = track;
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    try { if (caps.focusMode?.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) { }
+    if (caps.torch) $('#bTorch')?.classList.remove('hidden');
+    if (caps.zoom && caps.zoom.max >= 1.5) { $('#bZoom')?.classList.remove('hidden'); UI.bzoom = { min: caps.zoom.min || 1, max: caps.zoom.max, cur: caps.zoom.min || 1 }; }
+    st('Barkodu çerçevenin içine hizala');
+    const cv = document.createElement('canvas');
+    const loop = async () => {
+      if (!UI.bstream || !$('#bv') || UI.bbusy) return;
+      const frame = grabFrame(v, cv); let code = null;
+      if (frame) code = await decode(frame);
+      if (code && eanOk(code)) {
+        // EAN kontrol basamağı tuttuysa kabul; diğer formatlarda iki kez aynı okuma şart
+        if ([8, 12, 13].includes(code.length) || UI.bLast === code) return barcodeFound(code);
+        UI.bLast = code;
+      }
+      UI.bloop = setTimeout(loop, 120);
+    };
+    loop();
+  } catch (e) {
+    st(e.name === 'NotAllowedError' ? 'Kamera izni verilmedi. "Fotoğrafla oku" ya da "Numara gir" ile devam edebilirsin.' : 'Kamera açılamadı. "Fotoğrafla oku" ya da "Numara gir" ile devam edebilirsin.');
+  }
 }
-function stopBarcode() { try { UI.zx?.reset(); } catch (e) { } UI.zx = null; UI.bstream?.getTracks().forEach(t => t.stop()); UI.bstream = null; }
-async function barcodeFound(code) {
-  if (UI.bbusy) return; UI.bbusy = true; stopBarcode(); navigator.vibrate?.(80);
-  const st = $('#bst'); if (st) st.textContent = `Barkod: ${code} — ürün aranıyor…`;
+async function barcodeFromPhoto(file) {
+  if (!file) return; stopBarcode(); const st = $('#bst'); if (st) st.textContent = 'Fotoğraf taranıyor…';
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_tr,brands,nutriments,serving_quantity`);
-    const j = await r.json(); const p = j.product, nm = p?.nutriments;
-    if (!p || !nm || nm['energy-kcal_100g'] == null) { if ($('#bst')) $('#bst').innerHTML = `Ürün bulunamadı (${esc(code)}). <b>Manuel</b> ekleyebilirsin.`; return; }
-    portionSheet({ name: (p.product_name_tr || p.product_name || 'Ürün') + (p.brands ? ` (${p.brands.split(',')[0]})` : ''), portion: +p.serving_quantity || 100,
-      per: { kcal: +nm['energy-kcal_100g'] || 0, p: +nm.proteins_100g || 0, c: +nm.carbohydrates_100g || 0, f: +nm.fat_100g || 0, fib: +nm.fiber_100g || 0, sug: +nm.sugars_100g || 0, na: (+nm.sodium_100g || 0) * 1000 } });
-  } catch (e) { if ($('#bst')) $('#bst').textContent = 'Bağlantı hatası, tekrar dene.'; }
-  finally { UI.bbusy = false; }
+    const decode = UI.bdecode || await makeDecoder();
+    const img = await createImageBitmap(file);
+    const cv = document.createElement('canvas'), sc = Math.min(1, 1800 / Math.max(img.width, img.height));
+    const tries = [[0, 0, 1, 1], [0, .25, 1, .5], [.1, .3, .8, .4], [0, 0, 1, .5], [0, .5, 1, .5]];
+    for (const [x, y, w, h] of tries) {
+      cv.width = img.width * w * sc; cv.height = img.height * h * sc;
+      cv.getContext('2d').drawImage(img, img.width * x, img.height * y, img.width * w, img.height * h, 0, 0, cv.width, cv.height);
+      const code = await decode(cv);
+      if (code && eanOk(code)) return barcodeFound(code);
+    }
+    if ($('#bst')) $('#bst').textContent = 'Fotoğrafta barkod bulunamadı. Barkoda yaklaşıp net bir fotoğraf çek.';
+  } catch (e) { if ($('#bst')) $('#bst').textContent = 'Fotoğraf okunamadı: ' + e.message; }
+}
+function stopBarcode() { clearTimeout(UI.bloop); UI.bstream?.getTracks().forEach(t => t.stop()); UI.bstream = null; UI.btrack = null; UI.bzoom = null; }
+async function fetchOFF(code) {
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`);
+  const j = await r.json(); return j.product || null;
+}
+function offToItem(p) {
+  const nm = p.nutriments || {};
+  const it = { name: (p.product_name_tr || p.product_name || 'Ürün') + (p.brands ? ` (${p.brands.split(',')[0].trim()})` : ''), portion: +p.serving_quantity || 100,
+    per: { kcal: +nm['energy-kcal_100g'] || 0, p: +nm.proteins_100g || 0, c: +nm.carbohydrates_100g || 0, f: +nm.fat_100g || 0, fib: +nm.fiber_100g || 0, sug: +nm.sugars_100g || 0, na: (+nm.sodium_100g || 0) * 1000 } };
+  it.report = healthReport(p); it.hs = it.report.score; return it;
+}
+async function barcodeFound(code) {
+  if (UI.bbusy) return; UI.bbusy = true; stopBarcode(); navigator.vibrate?.(60);
+  const st = $('#bst'); if (st) st.innerHTML = `Barkod <b>${esc(code)}</b> okundu, ürün aranıyor…`;
+  try {
+    const p = await fetchOFF(code);
+    if (!p || !p.nutriments || p.nutriments['energy-kcal_100g'] == null) {
+      if ($('#bst')) $('#bst').innerHTML = `<b>${esc(code)}</b> veritabanında bulunamadı ya da besin değeri yok. "Ara" bölümünden adıyla arayabilir veya manuel ekleyebilirsin.`;
+      UI.bbusy = false; return;
+    }
+    showReport(offToItem(p));
+  } catch (e) { if ($('#bst')) $('#bst').textContent = 'Bağlantı hatası, tekrar dene.'; UI.bbusy = false; }
+}
+
+/* ---------- sağlık analizi ---------- */
+// İçerik listesi + Open Food Facts verilerinden açıklanabilir bir puan (0–100)
+const HEALTH_RULES = [
+  { re: /hidrojen|hydrogenat|trans ?yag|trans ?fat/, t: 'Hidrojenize yağ / trans yağ', d: 'Trans yağ içerebilir. Kalp-damar sağlığı için en çok kaçınılması önerilen yağ türüdür.', p: 30, lv: 'bad' },
+  { re: /palm|palmiye/, t: 'Palm yağı', d: 'Doymuş yağ oranı yüksek, ucuz bir bitkisel yağ; çoğunlukla işlenmiş ürünlerde kullanılır.', p: 15, lv: 'bad' },
+  { re: /glikoz[ -]?fruktoz|fruktoz[ -]?glikoz|fruktoz surubu|glukoz surubu|glikoz surubu|misir surubu|nisasta bazli|\bnbs\b|invert seker|high[ -]fructose|glucose[ -]fructose|corn syrup|glucose syrup|fructose syrup/, t: 'Şurup / nişasta bazlı şeker', d: 'Glikoz-fruktoz şurubu gibi eklenmiş şekerler; kan şekerini hızla yükseltir.', p: 20, lv: 'bad' },
+  { re: /aspartam|asesulfam|acesulfam|sukraloz|sucralose|sakarin|saccharin|siklamat|cyclamate|e ?95[0-5]\b/, t: 'Yapay tatlandırıcı', d: 'Aspartam, asesülfam-K, sukraloz gibi tatlandırıcılar içeriyor.', p: 8, lv: 'warn' },
+  { re: /e ?25[0-2]\b|sodyum nitrit|sodium nitrite|potasyum nitrat|nitrite|nitrate/, t: 'Nitrit / nitrat koruyucu', d: 'İşlenmiş et ürünlerinde kullanılır; düzenli ve yüksek tüketimi önerilmez.', p: 15, lv: 'bad' },
+  { re: /e ?10[24]\b|e ?110\b|e ?12[249]\b|tartrazin|sunset yellow|gun batimi sarisi|allura|ponceau|azorubin|karmoisin/, t: 'Azo renklendiriciler', d: 'AB\'de "çocuklarda aktivite ve dikkat üzerinde olumsuz etkisi olabilir" uyarısı zorunlu olan boyalar.', p: 10, lv: 'warn' },
+  { re: /e ?171\b|titanyum dioksit|titanium dioxide/, t: 'Titanyum dioksit (E171)', d: 'AB\'de 2022\'den beri gıdalarda kullanımı yasak.', p: 12, lv: 'bad' },
+  { re: /e ?32[01]\b|\bbha\b|\bbht\b|butil hidroksi|butylated hydroxy/, t: 'BHA / BHT koruyucu', d: 'Sentetik antioksidan koruyucular.', p: 8, lv: 'warn' },
+  { re: /e ?21[01]\b|sodyum benzoat|sodium benzoate|benzoik asit|benzoic acid/, t: 'Benzoat koruyucu', d: 'Yaygın bir koruyucu; asitli içeceklerde C vitaminiyle birlikte kullanımı tartışmalı.', p: 4, lv: 'info' },
+  { re: /e ?621\b|monosodyum glutamat|monosodium glutamate|\bmsg\b/, t: 'Çeşni artırıcı (MSG, E621)', d: 'Lezzet artırıcı; genelde tuzlu atıştırmalık ve hazır gıdalarda bulunur.', p: 4, lv: 'info' },
+  { re: /e ?407\b|karragenan|carrageenan/, t: 'Karragenan (E407)', d: 'Kıvam artırıcı; hassas sindirimi olanlarda tartışmalı.', p: 3, lv: 'info' },
+];
+function healthReport(p) {
+  const ingRaw = (p.ingredients_text_tr || p.ingredients_text || '').trim(), ing = norm(ingRaw.toLocaleLowerCase('tr'));
+  const add = (p.additives_tags || []).map(t => t.replace(/^[a-z]{2}:/, '').replace(/^e/, 'e ')).join(' ');
+  const txt = ing + ' ' + add;
+  const flags = [], good = []; let score = 100;
+  HEALTH_RULES.forEach(r => { if (r.re.test(txt)) { flags.push(r); score -= r.p; } });
+  const nm = p.nutriments || {};
+  if (+nm['trans-fat_100g'] > 0.1 && !flags.includes(HEALTH_RULES[0])) { flags.push(HEALTH_RULES[0]); score -= 30; }
+  const first = ing.split(/[,(;:]/)[0].trim();
+  if (/^(seker|toz seker|sugar|sakkaroz|sucrose)\b/.test(first)) { flags.push({ t: 'Ana içerik şeker', d: 'İçerik listesinde ilk sırada şeker var; üründe en çok bulunan madde şeker.', p: 12, lv: 'bad' }); score -= 12; }
+  // besin seviyeleri (Open Food Facts verisi, yoksa İngiltere FSA eşikleri)
+  const NL = p.nutrient_levels || {};
+  const drink = (p.categories_tags || []).some(c => /beverage|drink|icecek/.test(c));
+  const lvl = (k, v, lo, hi) => NL[k] || (v == null || v === '' ? null : +v > hi ? 'high' : +v > lo ? 'moderate' : 'low');
+  const levels = [
+    ['Yağ', lvl('fat', nm.fat_100g, drink ? 1.5 : 3, drink ? 8.75 : 17.5)],
+    ['Doymuş yağ', lvl('saturated-fat', nm['saturated-fat_100g'], drink ? .75 : 1.5, drink ? 2.5 : 5)],
+    ['Şeker', lvl('sugars', nm.sugars_100g, drink ? 2.5 : 5, drink ? 11.25 : 22.5)],
+    ['Tuz', lvl('salt', nm.salt_100g, .3, drink ? .75 : 1.5)],
+  ].filter(x => x[1]);
+  levels.forEach(([, l]) => { if (l === 'high') score -= 10; else if (l === 'moderate') score -= 3; });
+  const nova = +p.nova_group || null; if (nova === 4) { flags.push({ t: 'Ultra işlenmiş gıda (NOVA 4)', d: 'Endüstriyel katkı ve işlemlerle üretilmiş ürün grubu.', p: 12, lv: 'warn' }); score -= 12; }
+  const ns = (p.nutriscore_grade || '').toLowerCase(); score -= { b: 2, c: 6, d: 12, e: 18 }[ns] || 0;
+  const nAdd = (p.additives_tags || []).length; if (nAdd >= 5) { flags.push({ t: `Çok sayıda katkı maddesi (${nAdd})`, d: 'Daha sade içerikli bir alternatif düşünebilirsin.', p: 5, lv: 'info' }); score -= 5; }
+  if (+nm.fiber_100g >= 6) { good.push('Yüksek lif'); score += 5; }
+  if (+nm.proteins_100g >= 20) { good.push('Yüksek protein'); score += 5; }
+  if (ingRaw && nAdd === 0 && !flags.length) good.push('Katkı maddesi yok');
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  const grade = score >= 75 ? ['İyi seçim', 'var(--green)'] : score >= 50 ? ['Orta', 'var(--amber)'] : score >= 25 ? ['Dikkat', 'var(--orange)'] : ['Kaçın', 'var(--red)'];
+  return { score, grade, flags, good, levels, nova, ns, ingRaw, noIng: !ingRaw };
+}
+const hsColor = s => s >= 75 ? 'var(--green)' : s >= 50 ? 'var(--amber)' : s >= 25 ? 'var(--orange)' : 'var(--red)';
+function reportHtml(item) {
+  const r = item.report, lvTr = { low: 'Düşük', moderate: 'Orta', high: 'Yüksek' }, lvC = { low: 'var(--green)', moderate: 'var(--amber)', high: 'var(--red)' };
+  let h = `<div class="rep-h">${ring(r.score / 100, r.grade[1], 92, 9, `<div style="font-weight:800;font-size:24px">${r.score}</div><div class="tiny muted">/100</div>`)}
+    <div style="flex:1;min-width:0"><div class="small muted" style="font-weight:700">Sağlık analizi</div><div style="font-weight:800;font-size:20px;color:${r.grade[1]}">${r.grade[0]}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${r.ns && 'abcde'.includes(r.ns) ? `<span class="ns ns-${r.ns}">Nutri-Score ${r.ns.toUpperCase()}</span>` : ''}${r.nova ? `<span class="chip" style="flex:none">NOVA ${r.nova}</span>` : ''}</div></div></div>`;
+  if (r.levels.length) h += `<div class="lvls">${r.levels.map(([n, l]) => `<div><span style="background:${lvC[l]}"></span><b>${n}</b><em>${lvTr[l]}</em></div>`).join('')}</div>`;
+  if (r.flags.length) h += `<div class="small muted" style="font-weight:700;margin:14px 2px 6px">Dikkat edilmesi gerekenler</div>` + r.flags.map(f => `<div class="flag ${f.lv}"><span>${ic('alert', 'sm')}</span><div><b>${f.t}</b><div class="small">${f.d}</div></div></div>`).join('');
+  if (r.good.length) h += `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:10px">${r.good.map(g => `<span class="chip" style="flex:none;background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)">${ic('check', 'sm')} ${g}</span>`).join('')}</div>`;
+  if (!r.flags.length && !r.noIng) h += `<div class="okbox" style="margin-top:10px">${ic('check')} İçerikte belirgin bir sağlıksız madde bulunamadı.</div>`;
+  if (r.noIng) h += `<div class="warn" style="margin-top:10px;background:color-mix(in srgb,var(--amber) 12%,transparent)">İçerik listesi veritabanında yok; analiz sadece besin değerlerine dayanıyor.</div>`;
+  else h += `<details class="ingr"><summary>İçerik listesi</summary><div class="small muted">${esc(r.ingRaw)}</div></details>`;
+  h += `<div class="tiny muted" style="margin-top:10px">Kaynak: Open Food Facts. Bilgi amaçlıdır, tıbbi tavsiye değildir.</div>`;
+  return h;
+}
+function showReport(item) {
+  stopBarcode(); UI.repItem = item;
+  openSheet(`<h3>${esc(item.name)}</h3><div class="small muted" style="margin:-6px 0 14px">100 g: ${fmt(item.per.kcal)} kcal · Pro ${fmt(item.per.p, 1)}g · Karb ${fmt(item.per.c, 1)}g · Yağ ${fmt(item.per.f, 1)}g</div>
+  ${reportHtml(item)}
+  <div class="grid2" style="margin-top:14px"><button class="btn" data-act="barcode">${ic('barcode', 'sm')} Yeni okut</button><button class="btn pri" data-act="repAdd">${ic('plus', 'sm')} Öğüne ekle</button></div>`);
 }
 
 /* ---------- kilo ---------- */
@@ -1064,7 +1211,7 @@ const A = {
     if (item) portionSheet(item);
   },
   setG: el => { $('#pg').value = el.dataset.g; $('#pg').oninput(); },
-  editFood: el => { for (const k in S.foods) { const e = S.foods[k].find(x => x.id === el.dataset.id); if (e) return portionSheet({ name: e.name, per: e.per, portion: e.grams, ai: e.ai }, e); } },
+  editFood: el => { for (const k in S.foods) { const e = S.foods[k].find(x => x.id === el.dataset.id); if (e) return portionSheet({ name: e.name, per: e.per, portion: e.grams, ai: e.ai, hs: e.hs }, e); } },
   delFood: el => { removeFood(el.dataset.id); save(); closeSheet(); render(); toast('Silindi'); },
   pickPhoto: () => $('#pf').click(),
   saveKey: () => { readAiForm(); save(); toast('Kaydedildi'); const go = UI.afterKey && aiKey(); UI.afterKey = false; if (go) photoFood(); else { closeSheet(); render(); } },
@@ -1072,7 +1219,14 @@ const A = {
   aiCancel: () => { UI.aiAbort?.abort('user'); },
   gList: async () => { readAiForm(); save(); if (!S.profile.geminiKey) return toast('Önce anahtarı gir'); $('#gmi').textContent = 'Modeller yükleniyor…'; try { const l = await geminiModels(true); aiSettings(); toast(l.length ? `${l.length} model bulundu` : 'Uygun model bulunamadı'); } catch (e) { $('#gmi').textContent = e.message; } },
   aiProv: el => { readAiForm(); S.profile.aiProvider = el.dataset.v; save(); aiSettings(); },
-  barcode: () => { if (UI.date > dkey()) return toast('İleri bir güne yemek eklenemez'); barcodeSheet(); }, barcodeGo: () => { const c = $('#bc').value.replace(/\D/g, ''); if (c.length < 6) return toast('Geçerli barkod gir'); barcodeFound(c); },
+  barcode: () => { if (UI.date > dkey()) return toast('İleri bir güne yemek eklenemez'); barcodeSheet(); }, barcodeGo: () => { const c = $('#bc').value.replace(/\D/g, ''); if (c.length < 6) return toast('Geçerli barkod gir'); if (!eanOk(c)) return toast('Barkod numarası hatalı görünüyor, kontrol et'); UI.bbusy = false; barcodeFound(c); },
+  repAdd: () => portionSheet(UI.repItem),
+  repView: () => { const it = UI.portion?.item; if (it?.report) openSheet2(`<h3>${esc(it.name)}</h3>${reportHtml(it)}`); },
+  bManual: () => { $('#bman').classList.toggle('hidden'); $('#bc')?.focus(); },
+  bPhoto: () => $('#bpf').click(),
+  bTorch: async () => { const t = UI.btrack; if (!t) return; UI.btorch = !UI.btorch; try { await t.applyConstraints({ advanced: [{ torch: UI.btorch }] }); $('#bTorch').classList.toggle('acc', UI.btorch); } catch (e) { toast('Fener açılamadı'); } },
+  bZoom: async () => { const t = UI.btrack, z = UI.bzoom; if (!t || !z) return; const steps = [...new Set([z.min, Math.min(2, z.max), Math.min(3, z.max)])]; z.cur = steps[(steps.indexOf(z.cur) + 1) % steps.length]; try { await t.applyConstraints({ advanced: [{ zoom: z.cur }] }); $('#bZoom').textContent = fmt(z.cur, 1) + 'x'; } catch (e) { } },
+  bFocus: async (el, ev) => { if (ev.target.closest('button')) return; const t = UI.btrack; if (!t?.getCapabilities) return; const fm = t.getCapabilities().focusMode || []; try { if (fm.includes('single-shot')) await t.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }); if (fm.includes('continuous')) setTimeout(() => t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => { }), 900); toast('Odaklanıyor…'); } catch (e) { } },
   water: el => { const k = UI.date; if (k > dkey()) return toast('İleri bir güne su eklenemez'); const v = (S.water[k] || 0) + +el.dataset.d; if (v > 8000) return toast('Günde en fazla 8 litre su girebilirsin'); S.water[k] = Math.max(0, v); save(); render(); },
   waterSet: el => { const k = UI.date, n = +el.dataset.n; if (k > dkey()) return toast('İleri bir güne su eklenemez'); S.water[k] = (S.water[k] || 0) === n * 250 ? (n - 1) * 250 : n * 250; save(); render(); },
   weightAdd: () => openSheet(`<h3>⚖️ Kilo gir</h3><div class="grid2"><div><label>Tarih</label><input id="wd" type="date" value="${dkey()}" max="${dkey()}"></div><div><label>Kilo (kg)</label><input id="wv" type="number" step="0.1" inputmode="decimal" value="${weightList().slice(-1)[0]?.[1] ?? S.profile.weight}"></div></div><button class="btn pri block" style="margin-top:14px" data-act="weightSave">Kaydet</button>`),
