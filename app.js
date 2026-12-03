@@ -75,7 +75,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'Fit Gragas v0.3.5';
+const APP_V = 'Fit Gragas v0.3.6';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
@@ -154,7 +154,7 @@ function targets() {
   const p = S.profile, w = +p.weight || 75;
   const bmr = 10 * w + 6.25 * (+p.height || 175) - 5 * (+p.age || 30) + (p.sex === 'f' ? -161 : 5);
   const tdee = bmr * (+p.activity || 1.5);
-  const adj = { cut: -450, maintain: 0, bulk: 300 }[p.goal] || 0;
+  const adj = { cut: -450, maintain: 0, bulk: 300, gragas: 1000 }[p.goal] || 0;
   const kcal = +p.kcalTarget || Math.round((tdee + adj) / 10) * 10;
   const protein = Math.round(w * (+p.proteinPerKg || 2)), fat = Math.round(kcal * .27 / 9);
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
@@ -798,7 +798,7 @@ function volumeWarnings() {
 }
 function renderProfile() {
   const p = S.profile, T = targets(), m = UI.report, unit = m === 'week' ? 'Hafta' : 'Ay';
-  let h = `<div class="card"><div class="row" style="gap:14px"><div class="avatar">${esc((p.name || 'S')[0].toLocaleUpperCase('tr'))}</div><div style="flex:1"><h2 style="margin:0">${esc(p.name || 'Sporcu')}</h2><div class="small muted">${p.age} yaş · ${p.height} cm · ${p.weight} kg · ${{ cut: 'Yağ yakımı', maintain: 'Koruma', bulk: 'Kas kazanımı' }[p.goal]}</div></div><button class="iconbtn" data-act="editProfile" aria-label="Profili düzenle">${ic('pencil', 'sm')}</button></div>
+  let h = `<div class="card"><div class="row" style="gap:14px"><div class="avatar">${esc((p.name || 'S')[0].toLocaleUpperCase('tr'))}</div><div style="flex:1"><h2 style="margin:0">${esc(p.name || 'Sporcu')}</h2><div class="small muted">${p.age} yaş · ${p.height} cm · ${p.weight} kg · ${{ cut: 'Yağ yakımı', maintain: 'Koruma', bulk: 'Kas kazanımı', gragas: 'Gragas modu 🍺' }[p.goal]}</div></div><button class="iconbtn" data-act="editProfile" aria-label="Profili düzenle">${ic('pencil', 'sm')}</button></div>
   <div class="grid4" style="margin-top:14px"><div class="stat"><div class="v">${fmt(T.kcal)}</div><div class="l">Hedef kcal</div></div><div class="stat"><div class="v">${T.protein}g</div><div class="l">Protein</div></div><div class="stat"><div class="v">${T.carbs}g</div><div class="l">Karb</div></div><div class="stat"><div class="v">${T.fat}g</div><div class="l">Yağ</div></div></div>
   <div class="tiny muted" style="margin-top:8px">BMR ${fmt(T.bmr)} · Günlük harcama (TDEE) ${fmt(T.tdee)} kcal</div></div>`;
 
@@ -864,7 +864,7 @@ function onboarding(step) {
     <div class="grid3"><div><label>Yaş</label><input id="ob_age" type="number" inputmode="numeric" min="15" max="60" value="${d.age}"></div><div><label>Boy (cm)</label><input id="ob_height" type="number" inputmode="numeric" max="200" value="${d.height}"></div><div><label>Kilo (kg)</label><input id="ob_weight" type="number" inputmode="decimal" step="0.1" max="150" value="${d.weight}"></div></div>
     <div class="foot"><button class="btn pri block" data-act="obGo" data-s="2">Devam</button>${back}</div></div>`;
   if (step === 2) h = `<div class="ob">${steps}<h1>Hedefin ne?</h1><p class="lead">Kalori hedefin buna göre ayarlanır, sonra değiştirebilirsin.</p>
-    ${opt('goal', 'cut', '🔥', 'Yağ yakmak', 'Günlük ~450 kcal açık')}${opt('goal', 'maintain', '⚖️', 'Formu korumak', 'Harcadığın kadar ye')}${opt('goal', 'bulk', '💪', 'Kas kazanmak', 'Günlük ~300 kcal fazla')}
+    ${opt('goal', 'cut', '🔥', 'Yağ yakmak', 'Günlük ~450 kcal açık')}${opt('goal', 'maintain', '⚖️', 'Formu korumak', 'Harcadığın kadar ye')}${opt('goal', 'gragas', '🍺', 'Gragas olmak istiyorum', 'Günlük +1000 kcal, göbek garanti')}${opt('goal', 'bulk', '💪', 'Kas kazanmak', 'Günlük ~300 kcal fazla')}
     <label>Ne kadar hareketlisin?</label><select id="ob_activity">${[[1.2, 'Hareketsiz (masa başı)'], [1.375, 'Az aktif (haftada 1–3 gün spor)'], [1.55, 'Orta (haftada 3–5 gün)'], [1.725, 'Çok aktif (haftada 6–7 gün)'], [1.9, 'Çok yoğun (fiziksel iş + spor)']].map(([v, n]) => `<option value="${v}" ${+d.activity === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <div class="foot"><button class="btn pri block" data-act="obGo" data-s="3">Devam</button>${back}</div></div>`;
   if (step === 3) h = `<div class="ob">${steps}<h1>Oruç planın</h1><p class="lead">Yeme pencereni seç. Sayaç ve hatırlatıcılar buna göre çalışır.</p>
@@ -913,7 +913,7 @@ function editProfile() {
   const p = S.profile;
   openSheet(`<h3>Profil</h3><label>Ad</label><input id="p_name" value="${esc(p.name)}">
   <div class="grid3"><div><label>Cinsiyet</label><select id="p_sex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Erkek</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Kadın</option></select></div><div><label>Yaş</label><input id="p_age" type="number" value="${p.age}"></div><div><label>Boy (cm)</label><input id="p_height" type="number" value="${p.height}"></div></div>
-  <div class="grid2"><div><label>Kilo (kg)</label><input id="p_weight" type="number" step="0.1" value="${p.weight}"></div><div><label>Hedef</label><select id="p_goal">${[['cut', 'Yağ yakımı (−450)'], ['maintain', 'Koruma'], ['bulk', 'Kas kazanımı (+300)']].map(([v, n]) => `<option value="${v}" ${p.goal === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+  <div class="grid2"><div><label>Kilo (kg)</label><input id="p_weight" type="number" step="0.1" value="${p.weight}"></div><div><label>Hedef</label><select id="p_goal">${[['cut', 'Yağ yakımı (−450)'], ['maintain', 'Koruma'], ['bulk', 'Kas kazanımı (+300)'], ['gragas', 'Gragas modu (+1000)']].map(([v, n]) => `<option value="${v}" ${p.goal === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
   <label>Aktivite seviyesi</label><select id="p_activity">${[[1.2, 'Hareketsiz'], [1.375, 'Az aktif (1–3 gün spor)'], [1.55, 'Orta (3–5 gün)'], [1.725, 'Çok aktif (6–7 gün)'], [1.9, 'Çok yoğun']].map(([v, n]) => `<option value="${v}" ${+p.activity === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
   <div class="grid2"><div><label>Protein (g/kg)</label><input id="p_proteinPerKg" type="number" step="0.1" value="${p.proteinPerKg}"></div><div><label>Kalori hedefi (boş = otomatik)</label><input id="p_kcalTarget" type="number" value="${p.kcalTarget}"></div></div>
   <button class="btn pri block" style="margin-top:14px" data-act="saveProfile">Kaydet</button>`);
