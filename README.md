@@ -1,4 +1,4 @@
-# fitgoko
+# Fit Gragas
 
 Kalori sayımı, aralıklı oruç takibi ve progressive overload takibini tek yerde toplayan fitness web uygulaması (PWA).
 

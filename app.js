@@ -75,7 +75,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'fitgoko v0.3';
+const APP_V = 'Fit Gragas v0.3.1';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
@@ -855,7 +855,7 @@ function onboarding(step) {
   const back = step ? `<button class="btn ghost" data-act="obGo" data-s="${step - 1}">Geri</button>` : '';
   const opt = (field, val, e, t, s) => `<button class="opt ${String(d[field]) === String(val) ? 'on' : ''}" data-act="obPick" data-f="${field}" data-v="${val}"><span class="oe">${e}</span><span><b>${t}</b><span class="small">${s}</span></span></button>`;
   let h = '';
-  if (step === 0) h = `<div class="ob"><div class="hero">${LOGO}</div><h1>fitgoko'ya hoş geldin</h1><p class="lead">Beslenmeni, orucunu ve antrenmanını tek yerde takip et. Kurulum 1 dakika sürer.</p>
+  if (step === 0) h = `<div class="ob"><div class="hero">${LOGO}</div><h1>Fit Gragas'a hoş geldin</h1><p class="lead">Beslenmeni, orucunu ve antrenmanını tek yerde takip et. Kurulum 1 dakika sürer.</p>
     ${[['camera', 'var(--green)', 'Fotoğrafla kalori', 'Tabağını çek, AI kalorisini ve makrolarını hesaplasın.'], ['timer', 'var(--orange)', 'Aralıklı oruç', 'Canlı sayaç, yağ yakımı evreleri ve hatırlatıcılar.'], ['dumbbell', 'var(--violet)', 'Progressive overload', 'Setlerini kaydet, ilerlemeni ve hacim düşüşlerini gör.']].map(([i, c, t, s]) => `<div class="feat"><span class="fi" style="background:color-mix(in srgb,${c} 14%,transparent);color:${c}">${ic(i)}</span><div><b>${t}</b><span class="small muted">${s}</span></div></div>`).join('')}
     <div class="foot"><button class="btn pri block" data-act="obGo" data-s="1">Başlayalım</button><button class="btn ghost block" data-act="obDemo">Önce demo verilerle göz at</button></div></div>`;
   if (step === 1) h = `<div class="ob">${steps}<h1>Seni tanıyalım</h1><p class="lead">Günlük kalori ve makro hedeflerini bunlarla hesaplıyoruz.</p>
@@ -1053,7 +1053,7 @@ const A = {
   askNotify: async () => {
     if (!('Notification' in window)) return toast('Bu tarayıcı bildirim desteklemiyor');
     const p = await Notification.requestPermission(); S.fasting.notify = p === 'granted'; save(); render();
-    toast(p === 'granted' ? 'Bildirimler açıldı 🔔' : 'Bildirim izni verilmedi'); if (p === 'granted') notify('fitgoko', 'Hatırlatıcılar aktif!');
+    toast(p === 'granted' ? 'Bildirimler açıldı 🔔' : 'Bildirim izni verilmedi'); if (p === 'granted') notify('Fit Gragas', 'Hatırlatıcılar aktif!');
   },
   // antrenman
   gymView: el => { UI.gymView = el.dataset.v; render(); },
