@@ -76,7 +76,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'Fit Gragas v0.4.1';
+const APP_V = 'Fit Gragas v0.4.2';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
@@ -330,17 +330,49 @@ function foodResults(q) {
   if (n && !h) h = `<div class="muted small" style="padding:10px 0">Listede yok. "Paketli ürün ara"ya bas ya da Enter'a dokun; bulamazsan etiketten ekle.</div>`;
   $('#fres').innerHTML = h;
 }
+// zaman aşımlı JSON isteği
+async function getJSON(url, ms = 9000) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(to); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+UI.offCache = new Map();
+async function offSearchRaw(q) {
+  // 1) Search-a-licious: Open Food Facts'in yeni, hızlı arama servisi
+  try {
+    const j = await getJSON(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=40&langs=tr,en&fields=${OFF_FIELDS},countries_tags`, 8000);
+    if (Array.isArray(j.hits)) return j.hits;
+  } catch (e) { }
+  // 2) Eski servis (dakikada ~10 arama sınırı var): tek istek, 1 kez tekrar dene
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=40&fields=${OFF_FIELDS},countries_tags`;
+  for (let i = 0; i < 2; i++) {
+    try { const j = await getJSON(url, 12000); return j.products || []; }
+    catch (e) { if (i === 0) { if ($('#fres')) $('#fres').innerHTML = '<div class="spinner"></div><div class="small muted" style="text-align:center">Sunucu yavaş, tekrar deneniyor…</div>'; await sleep(1500); } }
+  }
+  throw new Error('net');
+}
 async function offSearch() {
   const q = $('#fq')?.value.trim(); if (!q) return toast('Önce arama kelimesi yaz');
-  $('#fres').innerHTML = '<div class="spinner"></div>';
+  if (UI.offBusy) return; UI.offBusy = true;
+  $('#fres').innerHTML = '<div class="spinner"></div><div class="small muted" style="text-align:center">Aranıyor…</div>';
+  const key = norm(q);
   try {
-    const base = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&fields=${OFF_FIELDS}`;
-    // Türkiye'de satılan ürünler önce, ardından dünya geneli
-    const [tr, w] = await Promise.all([fetch(base + '&page_size=24&tagtype_0=countries&tag_contains_0=contains&tag_0=turkey').then(r => r.json()).catch(() => ({})), fetch(base + '&page_size=24').then(r => r.json()).catch(() => ({}))]);
-    const seen = new Set(), j = { products: [...(tr.products || []), ...(w.products || [])].filter(p => { const k = norm((p.product_name || p.product_name_tr || '') + (p.brands || '')); if (seen.has(k)) return false; seen.add(k); return true; }) };
-    UI.offResults = (j.products || []).filter(p => (p.product_name || p.product_name_tr) && p.nutriments && p.nutriments['energy-kcal_100g'] != null).map(offToItem);
-    $('#fres').innerHTML = (UI.offResults.length ? '' : '') + (UI.offResults.length ? UI.offResults.map((p, i) => `<div class="result" data-act="pickFood" data-src="off" data-i="${i}"><span><span class="hdot" style="background:${hsColor(p.hs)}"></span>${esc(p.name)}</span><span class="muted small">${fmt(p.per.kcal)} kcal/100g</span></div>`).join('') : '<div class="muted small" style="padding:8px 2px">Sonuç bulunamadı.</div>') + `<button class="btn block" style="margin-top:12px" data-act="labelAny">${ic('camera', 'sm')} Bulamadın mı? Paket etiketinden ekle (AI)</button>`;
-  } catch (e) { $('#fres').innerHTML = '<div class="muted small">Bağlantı hatası, tekrar dene.</div>'; }
+    let prods = UI.offCache.get(key);
+    if (!prods) {
+      const raw = await offSearchRaw(q), seen = new Set();
+      prods = raw.filter(p => (p.product_name || p.product_name_tr) && p.nutriments && p.nutriments['energy-kcal_100g'] != null)
+        .filter(p => { const k = norm((p.product_name_tr || p.product_name) + (p.brands || '')); if (seen.has(k)) return false; seen.add(k); return true; })
+        // Türkiye'de satılanlar önce
+        .sort((a, b) => ((b.countries_tags || []).includes('en:turkey') ? 1 : 0) - ((a.countries_tags || []).includes('en:turkey') ? 1 : 0));
+      UI.offCache.set(key, prods);
+    }
+    if ($('#fq')?.value.trim() !== q) return; // kullanıcı bu arada aramayı değiştirdiyse eski sonucu gösterme
+    UI.offResults = prods.slice(0, 30).map(offToItem);
+    $('#fres').innerHTML = (UI.offResults.length ? UI.offResults.map((p, i) => `<div class="result" data-act="pickFood" data-src="off" data-i="${i}"><span><span class="hdot" style="background:${hsColor(p.hs)}"></span>${esc(p.name)}</span><span class="muted small">${fmt(p.per.kcal)} kcal/100g</span></div>`).join('') : '<div class="muted small" style="padding:8px 2px">Sonuç bulunamadı. Farklı yazmayı dene (örn. marka + ürün: "calve mayonez").</div>') + `<button class="btn block" style="margin-top:12px" data-act="labelAny">${ic('camera', 'sm')} Bulamadın mı? Paket etiketinden ekle (AI)</button>`;
+  } catch (e) {
+    $('#fres').innerHTML = `<div class="warn">Open Food Facts şu an yanıt vermiyor. Birkaç saniye sonra tekrar dene.</div><div class="grid2"><button class="btn pri" data-act="offSearch">${ic('refresh', 'sm')} Tekrar dene</button><button class="btn" data-act="labelAny">${ic('camera', 'sm')} Etiketten ekle</button></div>`;
+  } finally { UI.offBusy = false; }
 }
 function portionSheet(item, entry) {
   stopBarcode();
