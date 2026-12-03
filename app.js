@@ -75,7 +75,7 @@ function load() {
   const d = defaults(); d.templates = defaultTemplates(); return d;
 }
 var UI_GUSED = null;
-const APP_V = 'Fit Gragas v0.3.6';
+const APP_V = 'Fit Gragas v0.3.7';
 let S = load();
 if (S.profile.onboarded === undefined) S.profile.onboarded = !!(Object.keys(S.foods).length || S.workouts.length || S.profile.name);
 function applyTheme() {
@@ -356,8 +356,10 @@ function portionSheet(item, entry) {
   $('#pg').oninput = upd; upd();
 }
 function savePortion() {
-  const { item, entry } = UI.portion; const grams = +$('#pg').value; if (!grams) return toast('Gram gir');
+  const { item, entry } = UI.portion; const grams = +$('#pg').value; if (!inRange(grams, 1, 3000, 'Miktar 1 ile 3000 g arasında olmalı')) return;
+  if (!$('#pt').value) return toast('Saat seç');
   const [hh, mm] = $('#pt').value.split(':').map(Number); const base = entry ? new Date(entry.ts) : parseKey(UI.date); base.setHours(hh, mm, 0, 0);
+  if (!notFuture(base.getTime(), 'Yemek')) return;
   const k = dkey(base);
   if (entry) { removeFood(entry.id); }
   (S.foods[k] = S.foods[k] || []).push({ id: entry?.id || uid(), name: item.name, per: item.per, grams, ts: base.getTime(), ai: item.ai || entry?.ai });
@@ -372,6 +374,8 @@ function manualFood() {
 }
 function saveManual() {
   const name = $('#mn').value.trim(), g = +$('#mg').value, k = +$('#mk').value; if (!name || !g || !k) return toast('Ad, gram ve kalori gerekli');
+  if (!inRange(g, 1, 3000, 'Miktar 1 ile 3000 g arasında olmalı') || !inRange(k, 1, 5000, 'Kalori 1 ile 5000 arasında olmalı')) return;
+  if (['#mp', '#mc', '#mf'].some(s => +$(s).value < 0 || +$(s).value > g)) return toast('Makrolar 0 ile yemeğin gramı arasında olmalı');
   const sc = 100 / g; portionSheet({ name, portion: g, per: { kcal: k * sc, p: +$('#mp').value * sc, c: +$('#mc').value * sc, f: +$('#mf').value * sc, fib: 0, sug: 0, na: 0 } });
 }
 
@@ -486,6 +490,8 @@ async function geminiAnalyze(dataUrl) {
 }
 function addAi() {
   const now = UI.date === dkey() ? new Date() : (() => { const d = parseKey(UI.date); d.setHours(13, 0); return d; })(); const k = dkey(now);
+  if (!notFuture(now.getTime(), 'Yemek')) return;
+  if ($$('.aig').some(i => i.closest('.item').querySelector('.aion').checked && !(+i.value >= 1 && +i.value <= 3000))) return toast('Miktar 1 ile 3000 g arasında olmalı');
   let n = 0;
   $$('.aion').forEach(cb => { if (!cb.checked) return; const it = UI.aiItems[+cb.dataset.ai]; const g = +$(`.aig[data-ai="${cb.dataset.ai}"]`).value || it.grams; const sc = 100 / (it.grams || 100);
     (S.foods[k] = S.foods[k] || []).push({ id: uid(), name: it.name, grams: g, ts: now.getTime(), meal: guessMeal(now.getHours()), ai: true, per: { kcal: it.kcal * sc, p: it.p * sc, c: it.c * sc, f: it.f * sc, fib: it.fib * sc, sug: it.sug * sc, na: it.na * sc } }); n++; });
@@ -674,9 +680,9 @@ function drawTpl() {
 }
 function syncTpl() {
   const t = UI.tplDraft; if (!t || !$('#tn')) return; t.name = $('#tn').value;
-  $$('.te-s').forEach(i => t.exercises[i.dataset.i].sets = +i.value || 1);
-  $$('.te-r').forEach(i => t.exercises[i.dataset.i].reps = +i.value || 1);
-  $$('.te-w').forEach(i => t.exercises[i.dataset.i].targetWeights = i.value.split(/[-,\s]+/).filter(Boolean).map(Number).filter(Number.isFinite));
+  $$('.te-s').forEach(i => t.exercises[i.dataset.i].sets = Math.min(15, Math.max(1, Math.round(+i.value) || 1)));
+  $$('.te-r').forEach(i => t.exercises[i.dataset.i].reps = Math.min(100, Math.max(1, Math.round(+i.value) || 1)));
+  $$('.te-w').forEach(i => t.exercises[i.dataset.i].targetWeights = i.value.replace(/,/g, '.').split(/[-\s]+/).filter(Boolean).map(Number).filter(v => Number.isFinite(v) && v >= 0 && v <= 500).slice(0, 15));
 }
 
 /* --- hareket seçici --- */
@@ -739,9 +745,10 @@ function finishSheet() {
 }
 function saveWorkout() {
   const a = S.active;
-  const w = { id: a.id, date: a.date, start: a.start, templateId: a.templateId, name: a.name, duration: +$('#fd').value || 1, note: $('#fn').value,
-    exercises: a.exercises.map(x => ({ exId: x.exId, sets: x.sets.filter(s => +s.r > 0).map(s => ({ w: +s.w || 0, r: +s.r })) })).filter(x => x.sets.length),
-    cardio: (a.cardio || []).filter(c => +c.min > 0).map(c => ({ exId: c.exId, min: +c.min })) };
+  const dur = +$('#fd').value; if (!inRange(dur, 1, 300, 'Süre 1 ile 300 dakika arasında olmalı')) return;
+  const w = { id: a.id, date: a.date, start: a.start, templateId: a.templateId, name: a.name, duration: Math.round(dur), note: $('#fn').value.slice(0, 200),
+    exercises: a.exercises.map(x => ({ exId: x.exId, sets: x.sets.filter(s => +s.r > 0).map(s => ({ w: Math.min(500, Math.max(0, +s.w || 0)), r: Math.min(100, Math.round(+s.r)) })) })).filter(x => x.sets.length),
+    cardio: (a.cardio || []).filter(c => +c.min > 0).map(c => ({ exId: c.exId, min: Math.min(300, Math.round(+c.min)) })) };
   const prs = w.exercises.map(x => { const prev = exHistory(x.exId); const pb = prev.length ? Math.max(...prev.map(p => p.e1rm)) : 0; const cur = Math.max(...x.sets.map(s => e1rm(s.w, s.r))); return prev.length && cur > pb ? { exId: x.exId, cur, pb } : null; }).filter(Boolean);
   S.workouts.push(w); S.active = null; UI.rest = null; save(); closeSheet2(); closeSheet(); render(); workoutSummary(w, prs);
 }
@@ -859,7 +866,7 @@ function onboarding(step) {
     ${[['camera', 'var(--green)', 'Fotoğrafla kalori', 'Tabağını çek, AI kalorisini ve makrolarını hesaplasın.'], ['timer', 'var(--orange)', 'Aralıklı oruç', 'Canlı sayaç, yağ yakımı evreleri ve hatırlatıcılar.'], ['dumbbell', 'var(--violet)', 'Progressive overload', 'Setlerini kaydet, ilerlemeni ve hacim düşüşlerini gör.']].map(([i, c, t, s]) => `<div class="feat"><span class="fi" style="background:color-mix(in srgb,${c} 14%,transparent);color:${c}">${ic(i)}</span><div><b>${t}</b><span class="small muted">${s}</span></div></div>`).join('')}
     <div class="foot"><button class="btn pri block" data-act="obGo" data-s="1">Başlayalım</button><button class="btn ghost block" data-act="obDemo">Önce demo verilerle göz at</button></div></div>`;
   if (step === 1) h = `<div class="ob">${steps}<h1>Seni tanıyalım</h1><p class="lead">Günlük kalori ve makro hedeflerini bunlarla hesaplıyoruz.</p>
-    <label>Adın</label><input id="ob_name" value="${esc(d.name)}" placeholder="Örn. Gökhan" autocomplete="given-name">
+    <label>Adın</label><input id="ob_name" maxlength="30" value="${esc(d.name)}" placeholder="Örn. Gökhan" autocomplete="given-name">
     <label>Cinsiyet</label><div class="seg" style="margin:0"><button class="${d.sex === 'm' ? 'on' : ''}" data-act="obPick" data-f="sex" data-v="m">Erkek</button><button class="${d.sex === 'f' ? 'on' : ''}" data-act="obPick" data-f="sex" data-v="f">Kadın</button></div>
     <div class="grid3"><div><label>Yaş</label><input id="ob_age" type="number" inputmode="numeric" min="15" max="60" value="${d.age}"></div><div><label>Boy (cm)</label><input id="ob_height" type="number" inputmode="numeric" max="200" value="${d.height}"></div><div><label>Kilo (kg)</label><input id="ob_weight" type="number" inputmode="decimal" step="0.1" max="150" value="${d.weight}"></div></div>
     <div class="foot"><button class="btn pri block" data-act="obGo" data-s="2">Devam</button>${back}</div></div>`;
@@ -883,15 +890,30 @@ function onboarding(step) {
 const MAX_KG = 150, MAX_CM = 200;
 // kilo/boy sınırı: aşılırsa uyarı verip false döner
 const MIN_AGE = 15, MAX_AGE = 60;
-// isimde "goko/göktuğ" + "kocası/sahibi…" gibi kombinasyonları engelle
-const NAME_BASE = ['goko', 'goktug'], NAME_BAD = ['kocasi', 'karisi', 'sahibi', 'babasi', 'annesi', 'sevgilisi', 'kolesi', 'kopegi', 'efendisi', 'patronu', 'asigi', 'hayrani'];
+// isim "goko/göktuğ" ile BAŞLIYORSA ardından gelen sahiplik/argo kelimelerini engelle
+const NAME_BASE = ['goktug', 'goko'];
+// uzun kökler: ekli/bitişik yazımlar dahil her yerde yakalanır
+const NAME_BAD_LONG = ['kocasi', 'karisi', 'sahibi', 'babasi', 'annesi', 'sevgilisi', 'kolesi', 'kopegi', 'efendisi', 'patronu', 'asigi', 'hayrani',
+  'pezeven', 'orospu', 'kahpe', 'kaltak', 'yavsak', 'yavsag', 'serefsiz', 'gerizekal', 'dangalak', 'sikici', 'siktig', 'ibnesi', 'gavat', 'surtuk',
+  'kevase', 'godos', 'haysiyetsiz', 'namussuz', 'pusttur', 'puştu', 'dalyarak', 'amcik', 'yarrak', 'yarak', 'oglancisi', 'kulampara', 'sapik', 'manyak', 'salak', 'aptal', 'keriz', 'ibne'];
+// kısa kökler: sadece ayrı kelime olarak (soyadlarına takılmasın diye)
+const NAME_BAD_SHORT = ['mal', 'aq', 'amk', 'oc', 'pic', 'got', 'bok', 'sik', 'ezik', 'pust', 'it', 'eşek', 'esek', 'ayi', 'domuz', 'oglan'];
 function nameOk(name) {
-  const n = norm(name || '').replace(/[^a-z]/g, '');
-  if (NAME_BASE.some(b => n.includes(b)) && NAME_BAD.some(w => n.includes(w))) { toast('Siktir yavşak 😤'); navigator.vibrate?.([80, 60, 80]); return false; }
+  const toks = norm(name || '').split(/[^a-z]+/).filter(Boolean);
+  if (!toks.length) return true;
+  const base = NAME_BASE.find(b => toks[0].startsWith(b)); if (!base) return true;
+  const rest = toks[0].slice(base.length) + ' ' + toks.slice(1).join(' '), restJoined = rest.replace(/ /g, '');
+  const bad = NAME_BAD_LONG.some(w => restJoined.includes(norm(w))) || toks.slice(1).some(t => NAME_BAD_SHORT.includes(norm(t)));
+  if (bad) { toast('Siktir yavşak 😤'); navigator.vibrate?.([80, 60, 80]); return false; }
   return true;
 }
+// ileri tarih/saat kontrolü (5 dk tolerans)
+const notFuture = (ts, what) => { if (ts > Date.now() + 5 * 60000) { toast(`${what} ileri bir tarihe/saate eklenemez`); return false; } return true; };
+const inRange = (v, a, b, msg) => { if (!(v >= a && v <= b)) { toast(msg); return false; } return true; };
 function bodyOk(kg, cm, age) {
   if (age !== undefined && (age < MIN_AGE || age > MAX_AGE)) { toast('Yaş 15 ile 60 arasında olmalı'); return false; }
+  if (kg && kg < 30) { toast('Kilo en az 30 kg olmalı'); return false; }
+  if (cm && cm < 120) { toast('Boy en az 120 cm olmalı'); return false; }
   if (kg > MAX_KG) { toast('Yuh, Gragas mısın? 😄 En fazla 150 kg girebilirsin'); return false; }
   if (cm > MAX_CM) { toast('Boy en fazla 200 cm olabilir'); return false; }
   return true;
@@ -1033,7 +1055,7 @@ const A = {
   pickDay: el => { UI.date = el.dataset.k; render(); scrollTo({ top: 0, behavior: 'smooth' }); },
   calNav: el => { UI.calMonth = shiftMonth(UI.calMonth, +el.dataset.d); render(); },
   fastCalNav: el => { UI.fastMonth = shiftMonth(UI.fastMonth, +el.dataset.d); render(); },
-  addFood: openAddFood, offSearch, manualFood, saveManual, savePortion, photoFood, addAi,
+  addFood: () => { if (UI.date > dkey()) return toast('İleri bir güne yemek eklenemez'); openAddFood(); }, offSearch, manualFood, saveManual, savePortion, photoFood: () => { if (UI.date > dkey()) return toast('İleri bir güne yemek eklenemez'); photoFood(); }, addAi,
   pickFood: el => {
     const src = el.dataset.src; let item;
     if (src === 'local') { const r = FOODS[+el.dataset.i]; item = { name: r[0], per: perFromRow(r), portion: r[8] }; }
@@ -1050,11 +1072,11 @@ const A = {
   aiCancel: () => { UI.aiAbort?.abort('user'); },
   gList: async () => { readAiForm(); save(); if (!S.profile.geminiKey) return toast('Önce anahtarı gir'); $('#gmi').textContent = 'Modeller yükleniyor…'; try { const l = await geminiModels(true); aiSettings(); toast(l.length ? `${l.length} model bulundu` : 'Uygun model bulunamadı'); } catch (e) { $('#gmi').textContent = e.message; } },
   aiProv: el => { readAiForm(); S.profile.aiProvider = el.dataset.v; save(); aiSettings(); },
-  barcode: barcodeSheet, barcodeGo: () => { const c = $('#bc').value.replace(/\D/g, ''); if (c.length < 6) return toast('Geçerli barkod gir'); barcodeFound(c); },
-  water: el => { const k = UI.date; S.water[k] = Math.max(0, (S.water[k] || 0) + +el.dataset.d); save(); render(); },
-  waterSet: el => { const k = UI.date, n = +el.dataset.n; S.water[k] = (S.water[k] || 0) === n * 250 ? (n - 1) * 250 : n * 250; save(); render(); },
-  weightAdd: () => openSheet(`<h3>⚖️ Kilo gir</h3><div class="grid2"><div><label>Tarih</label><input id="wd" type="date" value="${dkey()}"></div><div><label>Kilo (kg)</label><input id="wv" type="number" step="0.1" inputmode="decimal" value="${weightList().slice(-1)[0]?.[1] ?? S.profile.weight}"></div></div><button class="btn pri block" style="margin-top:14px" data-act="weightSave">Kaydet</button>`),
-  weightSave: () => { const v = +$('#wv').value, k = $('#wd').value; if (!v || !k) return toast('Kilo gir'); if (!bodyOk(v, 0)) return; S.weights[k] = v; S.profile.weight = weightList().slice(-1)[0][1]; save(); closeSheet(); render(); toast('Kilo kaydedildi'); },
+  barcode: () => { if (UI.date > dkey()) return toast('İleri bir güne yemek eklenemez'); barcodeSheet(); }, barcodeGo: () => { const c = $('#bc').value.replace(/\D/g, ''); if (c.length < 6) return toast('Geçerli barkod gir'); barcodeFound(c); },
+  water: el => { const k = UI.date; if (k > dkey()) return toast('İleri bir güne su eklenemez'); const v = (S.water[k] || 0) + +el.dataset.d; if (v > 8000) return toast('Günde en fazla 8 litre su girebilirsin'); S.water[k] = Math.max(0, v); save(); render(); },
+  waterSet: el => { const k = UI.date, n = +el.dataset.n; if (k > dkey()) return toast('İleri bir güne su eklenemez'); S.water[k] = (S.water[k] || 0) === n * 250 ? (n - 1) * 250 : n * 250; save(); render(); },
+  weightAdd: () => openSheet(`<h3>⚖️ Kilo gir</h3><div class="grid2"><div><label>Tarih</label><input id="wd" type="date" value="${dkey()}" max="${dkey()}"></div><div><label>Kilo (kg)</label><input id="wv" type="number" step="0.1" inputmode="decimal" value="${weightList().slice(-1)[0]?.[1] ?? S.profile.weight}"></div></div><button class="btn pri block" style="margin-top:14px" data-act="weightSave">Kaydet</button>`),
+  weightSave: () => { const v = +$('#wv').value, k = $('#wd').value; if (!v || !k) return toast('Tarih ve kilo gir'); if (k > dkey()) return toast('İleri bir tarihe kilo eklenemez'); if (k < '2000-01-01') return toast('Geçerli bir tarih seç'); if (!bodyOk(v, 0)) return; S.weights[k] = v; S.profile.weight = weightList().slice(-1)[0][1]; save(); closeSheet(); render(); toast('Kilo kaydedildi'); },
   weightDel: el => { delete S.weights[el.dataset.k]; const l = weightList().slice(-1)[0]; if (l) S.profile.weight = l[1]; save(); render(); },
   // oruç
   mealAdd: () => { UI.tab = 'food'; UI.date = dkey(); render(); openAddFood(); },
@@ -1065,7 +1087,9 @@ const A = {
   fastSettings, fastPreset: el => { $('#fs').value = el.dataset.a; $('#fe').value = el.dataset.b; },
   addMt: () => { $('#mts').insertAdjacentHTML('beforeend', `<div class="row" style="margin-bottom:6px"><input type="time" class="mt" value="13:00"><button class="iconbtn" data-act="rmMt">${ic('x', 'sm')}</button></div>`); },
   rmMt: el => el.parentElement.remove(),
-  saveFast: () => { S.fasting.start = $('#fs').value || '12:00'; S.fasting.end = $('#fe').value || '18:00'; S.fasting.mealTimes = $$('.mt').map(i => i.value).filter(Boolean).sort(); save(); closeSheet(); render(); toast('Program güncellendi'); },
+  saveFast: () => { const a = $('#fs').value, b = $('#fe').value; if (!a || !b) return toast('Başlangıç ve bitiş saati seç');
+    let len = hm(b) - hm(a); if (len <= 0) len += 1440; if (len < 60) return toast('Yeme penceresi en az 1 saat olmalı'); if (len > 20 * 60) return toast('Yeme penceresi en fazla 20 saat olabilir (en az 4 saat oruç)');
+    S.fasting.start = a; S.fasting.end = b; S.fasting.mealTimes = [...new Set($$('.mt').map(i => i.value).filter(Boolean))].sort(); save(); closeSheet(); render(); toast('Program güncellendi'); },
   askNotify: async () => {
     if (!('Notification' in window)) return toast('Bu tarayıcı bildirim desteklemiyor');
     const p = await Notification.requestPermission(); S.fasting.notify = p === 'granted'; save(); render();
@@ -1078,7 +1102,7 @@ const A = {
   startW: el => startWorkout(el.dataset.id), startCardio: () => startWorkout('', true), openWorkout,
   wDone: el => { const s = S.active.exercises[+el.dataset.x].sets[+el.dataset.s]; s.done = !s.done; if (s.done) UI.rest = Date.now() + 90000; save(); openWorkout(); },
   skipRest: () => { UI.rest = null; drawRest(); },
-  wAddSet: el => { const x = S.active.exercises[+el.dataset.x], l = x.sets[x.sets.length - 1]; x.sets.push({ w: l ? l.w : '', r: l ? l.r : 10, done: false }); save(); openWorkout(); },
+  wAddSet: el => { const x = S.active.exercises[+el.dataset.x]; if (x.sets.length >= 15) return toast('Bir harekette en fazla 15 set'); const l = x.sets[x.sets.length - 1]; x.sets.push({ w: l ? l.w : '', r: l ? l.r : 10, done: false }); save(); openWorkout(); },
   wRmSet: el => { const x = S.active.exercises[+el.dataset.x]; if (x.sets.length > 1) x.sets.pop(); save(); openWorkout(); },
   wRmEx: el => ask('Hareket kaldırılsın mı?', () => { S.active.exercises.splice(+el.dataset.x, 1); save(); closeSheet2(); openWorkout(); }),
   wAddEx: () => exPicker(id => { S.active.exercises.push(buildEx({ exId: id, sets: 3, reps: 10 })); save(); closeSheet2(); openWorkout(); }, 'strength'),
@@ -1094,7 +1118,7 @@ const A = {
   tplRm: el => { syncTpl(); UI.tplDraft.exercises.splice(+el.dataset.i, 1); drawTpl(); },
   tplUp: el => { syncTpl(); const i = +el.dataset.i, e = UI.tplDraft.exercises; if (i > 0) [e[i - 1], e[i]] = [e[i], e[i - 1]]; drawTpl(); },
   tplAddEx: () => { syncTpl(); exPicker(id => { UI.tplDraft.exercises.push({ exId: id, sets: 3, reps: 10, targetWeights: [] }); closeSheet2(); drawTpl(); }, 'strength'); },
-  saveTpl: () => { syncTpl(); const t = UI.tplDraft; if (!t.name.trim()) return toast('Program adı gir'); delete t.isNew; const i = S.templates.findIndex(x => x.id === t.id); i >= 0 ? S.templates[i] = t : S.templates.push(t); save(); closeSheet(); render(); toast('Program kaydedildi'); },
+  saveTpl: () => { syncTpl(); const t = UI.tplDraft; if (!t.name.trim()) return toast('Program adı gir'); if (!t.exercises.length) return toast('En az bir hareket ekle'); t.name = t.name.trim().slice(0, 30); delete t.isNew; const i = S.templates.findIndex(x => x.id === t.id); i >= 0 ? S.templates[i] = t : S.templates.push(t); save(); closeSheet(); render(); toast('Program kaydedildi'); },
   delTpl: () => ask('Program silinsin mi?', () => { S.templates = S.templates.filter(x => x.id !== UI.tplDraft.id); save(); closeSheet2(); closeSheet(); render(); }, 'Sil'),
   pickMuscle: el => { UI.pickMuscle = el.dataset.m; drawPicker(); },
   pickEx: el => UI.pickCb && UI.pickCb(el.dataset.id),
@@ -1103,7 +1127,10 @@ const A = {
   // profil
   report: el => { UI.report = el.dataset.v; render(); },
   editProfile, aiSettings,
-  saveProfile: () => { if (!nameOk($('#p_name').value) || !bodyOk(+$('#p_weight').value, +$('#p_height').value, +$('#p_age').value)) return; ['name', 'sex', 'age', 'height', 'weight', 'goal', 'activity', 'proteinPerKg', 'kcalTarget'].forEach(k => { const v = $('#p_' + k).value; S.profile[k] = ['name', 'sex', 'goal', 'kcalTarget'].includes(k) ? v : +v; }); const lw = weightList().slice(-1)[0]; if (!lw || lw[1] !== S.profile.weight) S.weights[dkey()] = S.profile.weight; save(); closeSheet(); render(); toast('Profil kaydedildi'); },
+  saveProfile: () => { if (!nameOk($('#p_name').value) || !bodyOk(+$('#p_weight').value, +$('#p_height').value, +$('#p_age').value)) return;
+    if (!inRange(+$('#p_proteinPerKg').value, 0.5, 4, 'Protein 0,5 ile 4 g/kg arasında olmalı')) return;
+    if ($('#p_kcalTarget').value && !inRange(+$('#p_kcalTarget').value, 1000, 6000, 'Kalori hedefi 1000 ile 6000 arasında olmalı (boş bırakırsan otomatik)')) return;
+    $('#p_name').value = $('#p_name').value.trim().slice(0, 30); ['name', 'sex', 'age', 'height', 'weight', 'goal', 'activity', 'proteinPerKg', 'kcalTarget'].forEach(k => { const v = $('#p_' + k).value; S.profile[k] = ['name', 'sex', 'goal', 'kcalTarget'].includes(k) ? v : +v; }); const lw = weightList().slice(-1)[0]; if (!lw || lw[1] !== S.profile.weight) S.weights[dkey()] = S.profile.weight; save(); closeSheet(); render(); toast('Profil kaydedildi'); },
   seedDemo,
   exportData: () => { const b = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `fitgoko-yedek-${dkey()}.json`; a.click(); },
   importData: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => { try { const d = JSON.parse(await i.files[0].text()); if (!d.profile) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); S = load(); render(); toast('Yedek yüklendi'); } catch (e) { toast('Geçersiz dosya'); } }; i.click(); },
@@ -1114,6 +1141,8 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-act
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.f && S.active) {
+    const lim = { w: [0, 500], r: [0, 100], cmin: [0, 300] }[t.dataset.f];
+    if (lim && t.value !== '' && (+t.value < lim[0] || +t.value > lim[1])) { t.value = Math.min(lim[1], Math.max(lim[0], +t.value)); toast({ w: 'Ağırlık 0–500 kg arası olmalı', r: 'Tekrar 0–100 arası olmalı', cmin: 'Kardiyo 0–300 dk arası olmalı' }[t.dataset.f]); }
     if (t.dataset.f === 'cmin') S.active.cardio[+t.dataset.c].min = t.value;
     else S.active.exercises[+t.dataset.x].sets[+t.dataset.s][t.dataset.f] = t.value;
     save();
